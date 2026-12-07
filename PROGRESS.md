@@ -56,7 +56,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
-| M. Sharupan | Administrator | ⬜ SHA-1 | ⬜ SHA-2 | ⬜ SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
+| M. Sharupan | Administrator | 🟨 SHA-1 | ⬜ SHA-2 | ⬜ SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
 > 🟨 on a later-phase package (for example SAR-3, DIL-3, KIR-4) means some groundwork was laid early as part of the auth work. It does **not** mean the package has started properly. See the ticked items under each package.
 
@@ -670,16 +670,18 @@ Prerequisites: DIL-5; gate R1
 
 ### M. Sharupan · Reviewer: L.H.S.H. Dilrukshi
 
-#### SHA-1 Admin operations, reports, feedback and reconciliation contracts · Week 7 · 10 units · ⬜ Backlog
+#### SHA-1 Admin operations, reports, feedback and reconciliation contracts · Week 7 · 10 units · 🟨 In Progress
+
+Branch: `feature/SHA-1-admin-dashboard-design` · Drafts in [`docs/admin/`](docs/admin/) awaiting review by Dilrukshi and the affected owners.
 
 Prerequisites: none
 
 **Work steps**
-- [ ] Admin order monitoring, assignment UI and operational status controls using Uthkarsha's and Subasinghe's services
-- [ ] Separate metrics: daily order count, gross food value, collected COD, delivery fees, delivery performance; agree timezone and report boundaries
-- [ ] Feedback submission/read/admin-resolution contracts for Uthkarsha (draft model in `architecture.md` §8.6)
-- [ ] Reconciliation and corrections using Kirisshoban's payment service
-- [ ] Publish dashboard wireframes, permissions and example report calculations
+- [ ] Admin order monitoring, assignment UI and operational status controls using Uthkarsha's and Subasinghe's services (drafted: `docs/admin/SHA-1-operations-and-reconciliation.md`, needs owner agreement)
+- [ ] Separate metrics: daily order count, gross food value, collected COD, delivery fees, delivery performance; agree timezone and report boundaries (drafted: `docs/admin/SHA-1-report-metrics.md`, decisions D1-D5 open)
+- [ ] Feedback submission/read/admin-resolution contracts for Uthkarsha (drafted: `docs/admin/SHA-1-feedback-contract.md`, zod schemas in `packages/shared/src/schemas/feedback.schema.ts`)
+- [ ] Reconciliation and corrections using Kirisshoban's payment service (drafted, needs KIR-1)
+- [ ] Publish dashboard wireframes, permissions and example report calculations (drafted: `docs/admin/SHA-1-dashboard-wireframes.md`)
 
 **Completion checks**
 - [ ] Monitoring, assignment actions and report metric definitions specified
@@ -814,5 +816,6 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-07 | M. Sharupan | SHA-1 moved to In Progress: drafted report metrics, feedback contract (+ shared zod schemas), operations/reconciliation needs and dashboard wireframes in `docs/admin/` on `feature/SHA-1-admin-dashboard-design`. Awaiting review. |
 | 2026-11-08 | T. Saruhasan | Created `develop` branch from `main` (after PR #2 merged `feature/auth`); docs now point to `develop` and describe the feature-branch workflow. |
 | 2026-11-08 | T. Saruhasan | Created tracker from the implementation guide and recorded current repository state (auth, mobile shell, admin login, onboarding UI). Added `SETUP.md`. |
