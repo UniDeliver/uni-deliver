@@ -1,4 +1,4 @@
-import { Role, AccountStatus } from '../enums.js';
+import { Role, AccountStatus } from '../enums';
 
 export interface UserAddress {
   id?: string;
