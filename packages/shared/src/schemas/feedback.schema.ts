@@ -74,9 +74,14 @@ export const feedbackFollowUpSchema = z.object({
 });
 export type FeedbackFollowUpInput = z.infer<typeof feedbackFollowUpSchema>;
 
-/** F5 GET /admin/feedback */
+/** F5 GET /admin/feedback. `status` accepts one value or a comma list, e.g. `open,in_review`. */
 export const adminFeedbackQuerySchema = z.object({
-  status: z.enum(FEEDBACK_STATUSES).optional(),
+  status: z
+    .preprocess(
+      v => (typeof v === 'string' ? v.split(',').map(s => s.trim()).filter(Boolean) : v),
+      z.array(z.enum(FEEDBACK_STATUSES)).min(1),
+    )
+    .optional(),
   kind: z.enum(FEEDBACK_KINDS).optional(),
   topic: z.enum(FEEDBACK_TOPICS).optional(),
   priority: z.enum(FEEDBACK_PRIORITIES).optional(),
@@ -139,6 +144,10 @@ export interface FeedbackDto {
   priority?: FeedbackPriority;
   thread: FeedbackThreadEntryDto[];
   resolutionSummary?: string;
+  /** Present only in admin responses. */
+  customerName?: string;
+  /** Present only in admin responses. */
+  statusHistory?: { status: FeedbackStatus; at: string; byRole: 'customer' | 'admin'; note?: string }[];
   createdAt: string;
   updatedAt: string;
 }

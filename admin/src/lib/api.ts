@@ -16,10 +16,20 @@ export class AdminApiError extends Error {
   }
 }
 
-export async function adminApiClient<T>(
+/** Like adminApiClient, but keeps the `{ data, meta }` envelope for paginated lists. */
+export async function adminApiPage<T>(
   endpoint: string,
   token?: string | null,
   options: RequestInit = {}
+): Promise<{ data: T; meta: { page: number; limit: number; total: number } }> {
+  return adminApiClient(endpoint, token, options, { keepEnvelope: true });
+}
+
+export async function adminApiClient<T>(
+  endpoint: string,
+  token?: string | null,
+  options: RequestInit = {},
+  { keepEnvelope = false }: { keepEnvelope?: boolean } = {}
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const headers = new Headers(options.headers || {});
@@ -46,6 +56,7 @@ export async function adminApiClient<T>(
     throw new AdminApiError(errorMessage, errorCode, response.status, data?.error?.details);
   }
 
+  if (keepEnvelope) return data as unknown as T;
   return (data as any)?.data !== undefined ? ((data as any).data as T) : (data as unknown as T);
 }
 

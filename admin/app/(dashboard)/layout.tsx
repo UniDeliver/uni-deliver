@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import { useAdminAuth } from '../../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
 import { useRouter, usePathname } from 'next/navigation';
@@ -9,7 +9,6 @@ import Link from 'next/link';
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { adminUser, isLoading, logout } = useAdminAuth();
   const router = useRouter();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (!isLoading) {
@@ -30,16 +29,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const navItems = [
-    { label: 'Overview', href: '/', icon: '📊' },
-    { label: 'Live Orders', href: '/orders', icon: '📦' },
-    { label: 'Restaurants', href: '/restaurants', icon: '🍽️' },
-    { label: 'Riders', href: '/riders', icon: '🛵' },
-    { label: 'Customers', href: '/customers', icon: '👥' },
-    { label: 'Settings & Fees', href: '/settings', icon: '⚙️' },
-    { label: 'Reports', href: '/reports', icon: '📈' },
-    { label: 'Feedback', href: '/feedback', icon: '💬' },
-  ];
 
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
@@ -58,25 +47,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
 
-          <nav className="space-y-1">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-orange-600/15 text-orange-400 border border-orange-500/20'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                  }`}
-                >
-                  <span className="text-base">{item.icon}</span>
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          {/* usePathname suspends on dynamic routes (cacheComponents), so the links sit in Suspense. */}
+          <Suspense fallback={<NavLinks pathname={null} />}>
+            <ActiveNavLinks />
+          </Suspense>
         </div>
 
         {/* Admin Footer & Logout */}
@@ -101,7 +75,50 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 ml-64 p-8 overflow-y-auto">{children}</main>
+      <main className="flex-1 ml-64 p-8 overflow-y-auto">
+        <Suspense fallback={<span className="block w-6 h-6 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />}>
+          {children}
+        </Suspense>
+      </main>
     </div>
+  );
+}
+
+const navItems = [
+  { label: 'Overview', href: '/', icon: '📊' },
+  { label: 'Orders', href: '/orders', icon: '📦' },
+  { label: 'Restaurants', href: '/restaurants', icon: '🍽️' },
+  { label: 'Riders', href: '/riders', icon: '🛵' },
+  { label: 'Customers', href: '/customers', icon: '👥' },
+  { label: 'Settings & Fees', href: '/settings', icon: '⚙️' },
+  { label: 'Reports', href: '/reports', icon: '📈' },
+  { label: 'Feedback', href: '/feedback', icon: '💬' },
+];
+
+function ActiveNavLinks() {
+  return <NavLinks pathname={usePathname()} />;
+}
+
+function NavLinks({ pathname }: { pathname: string | null }) {
+  return (
+    <nav className="space-y-1">
+      {navItems.map((item) => {
+        const isActive = pathname !== null && (item.href === '/' ? pathname === '/' : pathname.startsWith(item.href));
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              isActive
+                ? 'bg-orange-600/15 text-orange-400 border border-orange-500/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+            }`}
+          >
+            <span className="text-base">{item.icon}</span>
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
