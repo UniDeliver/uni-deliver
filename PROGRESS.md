@@ -56,7 +56,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
-| M. Sharupan | Administrator | 🟨 SHA-1 | ⬜ SHA-2 | ⬜ SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
+| M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | ⬜ SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
 > 🟨 on a later-phase package (for example SAR-3, DIL-3, KIR-4) means some groundwork was laid early as part of the auth work. It does **not** mean the package has started properly. See the ticked items under each package.
 
@@ -687,20 +687,22 @@ Prerequisites: none
 - [ ] Monitoring, assignment actions and report metric definitions specified
 - [ ] Feedback submission/admin handling and audited payment-correction UI needs defined
 
-#### SHA-2 Dashboard shell and report query foundations · Week 8 · 15 units · ⬜ Backlog
+#### SHA-2 Dashboard shell and report query foundations · Week 8 · 15 units · 🟨 In Progress
+
+Branch: `feature/SHA-2-dashboard-shell` (stacked on `feature/SHA-1-admin-dashboard-design`). Started before ALL-P1, UTH-2 and KIR-2: order and payment screens use **labelled fixtures** until those exist.
 
 Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 
 **Work steps**
-- [ ] Dashboard, order list/detail, report and feedback layouts in the admin shell (an overview page exists with **hard-coded** KPIs, issue #9)
-- [ ] Read/query interfaces over shared order/payment models; labelled fixtures until live
-- [ ] Feedback model and submission/admin handling contract with ownership checks
-- [ ] Pagination, date filters, timezone treatment
-- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban (no duplicated mutation logic)
+- [x] Dashboard, order list/detail, report and feedback layouts in the admin shell. The overview KPIs now come from `GET /admin/reports/summary` (issue #9). Order list and detail show a "Sample data" banner `(fixture)`.
+- [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. `GET /admin/orders` (UTH) is still needed; switch with `NEXT_PUBLIC_ORDERS_SOURCE=api`.
+- [x] Feedback model and submission/admin handling contract with ownership checks. API F1–F7 is under `backend/src/modules/feedback/`, with audit entries in `auditLogs`.
+- [x] Pagination, date filters, timezone treatment (Asia/Colombo day boundaries, 92-day report limit)
+- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment and status adapters (`admin/src/features/orders/actions.ts`) are written but not wired up, because the endpoints don't exist yet. Reconciliation screen and correction adapter not started (needs KIR-1).
 
 **Completion checks**
-- [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts
-- [ ] Feedback backend scaffold has ownership rules and a stable contract for Uthkarsha
+- [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
+- [ ] Feedback backend scaffold has ownership rules and a stable contract for Uthkarsha. Implemented and tested (`npx tsx src/test/feedback-rules.unit.test.ts`, plus an API smoke test against an in-memory MongoDB). Needs Dilrukshi's review and Uthkarsha's agreement.
 
 #### SHA-3 Operations dashboard, reports and feedback handling · Weeks 9-10 · 25 units · ⬜ Backlog
 
@@ -817,5 +819,6 @@ Newest first. One line per update: date · who · what changed.
 | Date | Who | Change |
 | --- | --- | --- |
 | 2026-12-07 | M. Sharupan | SHA-1 moved to In Progress: drafted report metrics, feedback contract (+ shared zod schemas), operations/reconciliation needs and dashboard wireframes in `docs/admin/` on `feature/SHA-1-admin-dashboard-design`. Awaiting review. |
+| 2026-12-11 | M. Sharupan | SHA-2 started on `feature/SHA-2-dashboard-shell`: report metrics + `GET /admin/reports/summary`, feedback API F1–F7 with audit log, admin Overview/Orders/Reports/Feedback pages (orders on fixtures). Also fixed the admin build (Turbopack root, `.js` imports in shared) and `validateQuery` under Express 5. |
 | 2026-11-08 | T. Saruhasan | Created `develop` branch from `main` (after PR #2 merged `feature/auth`); docs now point to `develop` and describe the feature-branch workflow. |
 | 2026-11-08 | T. Saruhasan | Created tracker from the implementation guide and recorded current repository state (auth, mobile shell, admin login, onboarding UI). Added `SETUP.md`. |
