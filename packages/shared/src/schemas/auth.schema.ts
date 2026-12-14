@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import { AccountStatus } from '../enums.js';
+import { AccountStatus } from '../enums';
 import {
   DROP_OFF_POINT_IDS,
   PASSWORD_MIN_LENGTH,
   RESET_CODE_LENGTH,
   isEmailIdentifier,
   normalizeSriLankanPhone,
-} from '../constants.js';
+} from '../constants';
 
 const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email address');
 

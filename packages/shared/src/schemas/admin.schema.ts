@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { OrderStatus, PaymentStatus } from '../enums';
+import { REPORT_MAX_RANGE_DAYS, isLocalDate, localRangeDays } from '../reporting/time';
+import type { LiveSnapshot, ReportSummary } from '../reporting/metrics';
+
+/**
+ * Admin read contracts for SHA-2 (spec: docs/admin/SHA-1-operations-and-reconciliation.md,
+ * docs/admin/SHA-1-report-metrics.md).
+ *
+ * The order endpoints are owned by Uthkarsha (UTH-1/UTH-3); these types are what the admin
+ * website needs from them and must be agreed before they are implemented.
+ */
+
+export const localDateSchema = z.string().refine(isLocalDate, 'Use a real date as YYYY-MM-DD');
+
+/** Accepts `a,b` or repeated values and returns an array of enum members. */
+export function csvEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return z.preprocess(
+    v => (typeof v === 'string' ? v.split(',').map(s => s.trim()).filter(Boolean) : v),
+    z.array(z.enum(values)).min(1),
+  );
+}
+
+/** GET /admin/reports/summary */
+export const reportRangeQuerySchema = z
+  .object({ from: localDateSchema, to: localDateSchema })
+  .superRefine((val, ctx) => {
+    // zod still runs object refinements after a field fails; skip until both dates are valid.
+    if (!isLocalDate(val.from) || !isLocalDate(val.to)) return;
+    if (val.from > val.to) {
+      ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
+    } else if (localRangeDays(val.from, val.to) > REPORT_MAX_RANGE_DAYS) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: `Range is limited to ${REPORT_MAX_RANGE_DAYS} days` });
+    }
+  });
+export type ReportRangeQuery = z.infer<typeof reportRangeQuerySchema>;
+
+export interface ReportSummaryResponse {
+  summary: ReportSummary;
+  daily: ReportSummary[];
+  live: LiveSnapshot;
+  generatedAt: string;
+}
+
+const ORDER_STATUS_VALUES = Object.values(OrderStatus) as [OrderStatus, ...OrderStatus[]];
+const PAYMENT_STATUS_VALUES = Object.values(PaymentStatus) as [PaymentStatus, ...PaymentStatus[]];
+const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid id');
+
+/** GET /admin/orders (owner: Uthkarsha) */
+export const adminOrderListQuerySchema = z
+  .object({
+    status: csvEnum(ORDER_STATUS_VALUES).optional(),
+    payment: z.enum(PAYMENT_STATUS_VALUES).optional(),
+    riderId: objectIdSchema.optional(),
+    restaurantId: objectIdSchema.optional(),
+    zoneId: z.string().trim().max(64).optional(),
+    q: z.string().trim().max(32).optional(),
+    from: localDateSchema.optional(),
+    to: localDateSchema.optional(),
+    sort: z.enum(['placedAt', '-placedAt']).default('-placedAt'),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .superRefine((val, ctx) => {
+    if (val.from && val.to && val.from > val.to) {
+      ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
+    }
+  });
+export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
+
+export interface PageMeta {
+  page: number;
+  limit: number;
+  total: number;
+}
+
+/** One row of the admin order list. Money in LKR cents, instants as ISO strings. */
+export interface AdminOrderRowDto {
+  id: string;
+  orderNo: string;
+  placedAt: string;
+  status: OrderStatus;
+  restaurantName: string;
+  zoneName: string;
+  customerName: string;
+  total: number;
+  paymentStatus: PaymentStatus;
+  riderId: string | null;
+  riderName: string | null;
+  /** When the order entered its current status (from statusHistory). */
+  statusSince: string;
+  cancelledByRole?: 'customer' | 'admin' | null;
+}
+
+export interface AdminOrderDetailDto extends AdminOrderRowDto {
+  items: { name: string; unitPrice: number; quantity: number; subtotal: number }[];
+  pricing: { itemsSubtotal: number; deliveryFee: number; total: number };
+  deliveryAddress: { label: string; zoneName: string; addressLine1: string; landmark?: string; instructions?: string };
+  customerPhoneMasked: string;
+  riderPhoneMasked: string | null;
+  statusHistory: { status: OrderStatus; at: string; byRole: string; note?: string }[];
+  payment: { status: PaymentStatus; expected: number; amountCollected: number | null; collectedAt: string | null };
+  cancellation: { byRole: string; reason?: string; at: string } | null;
+  feedbackTicketNos: string[];
+}
+
+/** Stuck-order thresholds in minutes (SHA-1 operations §1.1; proposals until settings exist). */
+export const STUCK_ORDER_THRESHOLDS: Partial<Record<OrderStatus, { warn: number; alert: number }>> = {
+  [OrderStatus.PENDING]: { warn: 5, alert: 10 },
+  [OrderStatus.ACCEPTED]: { warn: 20, alert: 30 },
+  [OrderStatus.PREPARING]: { warn: 20, alert: 30 },
+  [OrderStatus.PICKED_UP]: { warn: 20, alert: 35 },
+  [OrderStatus.OUT_FOR_DELIVERY]: { warn: 20, alert: 35 },
+};
+
+export type StuckLevel = 'ok' | 'warn' | 'alert';
+
+export function stuckLevel(status: OrderStatus, minutesInStatus: number, hasRider: boolean): StuckLevel {
+  if (status === OrderStatus.PENDING && hasRider) return 'ok';
+  const t = STUCK_ORDER_THRESHOLDS[status];
+  if (!t) return 'ok';
+  if (minutesInStatus >= t.alert) return 'alert';
+  if (minutesInStatus >= t.warn) return 'warn';
+  return 'ok';
+}
