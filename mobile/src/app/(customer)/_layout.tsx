@@ -2,6 +2,7 @@ import React from 'react';
 import { Stack, Redirect } from 'expo-router';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { useAuth } from '@/features/auth';
+import { CartProvider } from '@/features/cart/CartContext';
 import { Role } from '@unideliver/shared';
 
 export default function CustomerLayout() {
@@ -24,9 +25,11 @@ export default function CustomerLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0F19' } }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
+    <CartProvider>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0F19' } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
+    </CartProvider>
   );
 }
 

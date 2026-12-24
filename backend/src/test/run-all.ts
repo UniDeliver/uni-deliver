@@ -1,0 +1,31 @@
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+
+const testFiles = [
+  'src/test/auth.unit.test.ts',
+  'src/test/feedback-rules.unit.test.ts',
+  'src/test/report-metrics.unit.test.ts',
+  'src/test/rider-order-summary.unit.test.ts',
+  'src/test/order-contract.unit.test.ts',
+  'src/test/order-adapters.unit.test.ts',
+  'src/test/orders.api.test.ts',
+];
+
+const tsxBin = path.resolve(process.cwd(), 'node_modules/.bin/tsx');
+const testEnv = {
+  ...process.env,
+  NODE_ENV: 'test',
+  MONGODB_URI:
+    process.env.MONGODB_TEST_URI
+    ?? `mongodb://127.0.0.1:27017/unideliver_test_${process.pid}`,
+};
+
+const result = spawnSync(tsxBin, ['--test', ...testFiles], {
+  stdio: 'inherit',
+  env: testEnv,
+});
+if (result.error) {
+  console.error('Could not start the backend test runner:', result.error);
+  process.exit(1);
+}
+process.exit(result.status ?? 1);
