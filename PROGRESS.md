@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-11-08 by T. Saruhasan · **Branch:** `develop` · **Latest commit:** `02ee6d0`
+> **Last updated:** 2026-12-15 by H.K.A. Uthkarsha · **Branch:** `feature/UTH-1-order-contract` · **Latest commit:** `02ee6d0`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -40,7 +40,7 @@ This file is the single place to see **what is done, what is next and who owns i
 
 | Phase | Target | Status | Notes |
 | --- | --- | --- | --- |
-| P1 Design and contracts | Week 7 | 🟨 In Progress | Auth contracts and architecture doc done. Order, delivery, fee/COD, catalogue and admin contracts not yet published. |
+| P1 Design and contracts | Week 7 | 🟨 In Progress | Auth and Order (UTH-1) contracts published. Delivery, fee/COD, catalogue and admin contracts in progress/pending. |
 | P2 Foundation | Week 8 | 🟨 In Progress | Mobile shell, auth, backend shell and admin login are built. Cart, rider, fee, catalogue and dashboard foundations not started. |
 | P3 Core features | Weeks 9-10 | ⬜ Backlog | Blocked until P1 contracts and P2 foundations exist. |
 | P4 Integration | Week 11 | ⬜ Backlog | |
@@ -52,7 +52,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | Member | Team | P1 | P2 | P3 | P4 | P5 | P6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | 🟨 SAR-3 | ⬜ SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
-| H.K.A. Uthkarsha | Customer | ⬜ UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
+| H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
@@ -70,20 +70,21 @@ This file is the single place to see **what is done, what is next and who owns i
 
 ## What has been done so far
 
-Everything below is in the repository today. All commits so far are by T. Saruhasan.
+Everything below is in the repository today.
 
 ### Documentation
 
 - `README.md`: project overview, features, tech stack, roles, order lifecycle, timeline and team.
 - `architecture.md` (839 lines): system design covering data models (§8), REST endpoints (§7.5), order state machine (§9), realtime and notifications (§10), security mapping SR01–SR10 (§12), testing (§15) and requirement traceability (§17).
 - `SETUP.md`: how to run backend, admin and mobile locally (added 2026-11-08).
+- `docs/orders/UTH-1-order-contract.md`: order schema, integer LKR minor-unit rules, lifecycle transition matrix (`ORDER_TRANSITIONS`), cancellation policy, and sample checkout payloads (added 2026-12-15).
 
 ### Shared package (`packages/shared`)
 
 - Enums: `Role`, `AccountStatus`, `OrderStatus` (pending → accepted → preparing → picked_up → out_for_delivery → delivered, plus cancelled), `PaymentMethod`, `PaymentStatus`.
 - Campus drop-off points (`DROP_OFF_POINTS`), password and reset-code constants.
-- zod schemas used by all three apps: register, login, forgot/reset password, update profile, push token, create rider, update user status.
-- Shared types: `UserDto`, `ApiResponse`.
+- zod schemas used by all three apps: register, login, forgot/reset password, update profile, push token, create rider, update user status, plus order schemas (`createOrderSchema`, `updateOrderStatusSchema`, `cancelOrderSchema`, `customerOrderListQuerySchema`) and `ORDER_TRANSITIONS`.
+- Shared types: `UserDto`, `ApiResponse`, `OrderDto`, `RiderAvailableOrderDto`, `OrderItemSnapshotDto`, `OrderPricingSnapshotDto`.
 
 ### Backend (`backend/`, Express 5 + TypeScript + MongoDB)
 
@@ -101,7 +102,9 @@ Everything below is in the repository today. All commits so far are by T. Saruha
   - Admin: `GET /admin/users`, `POST /admin/riders`, `PATCH /admin/users/:id/status`
 - User model with roles, status, drop-off point, saved-address sub-documents, rider details (vehicle, availability) and push tokens.
 - `npm run seed:admin` creates or updates the admin account.
-- Unit tests: `npx tsx src/test/auth.unit.test.ts` covers user formatting and push-token add/remove. Passed on 2026-11-08.
+- Unit tests:
+  - `npx tsx src/test/auth.unit.test.ts` covers user formatting and push-token add/remove. Passed on 2026-11-08.
+  - `npx tsx src/test/order-contract.unit.test.ts` covers checkout validation, integer minor-unit rules, cancellation window (`pending` only for customers), and lifecycle actor transitions. Passed on 2026-12-15.
 
 ### Mobile app (`mobile/`, Expo SDK 57 + Expo Router)
 
@@ -277,20 +280,22 @@ Prerequisites: SAR-5; gate R1
 
 ### H.K.A. Uthkarsha · Reviewer: T. Saruhasan
 
-#### UTH-1 Orders, pricing snapshots and lifecycle contract · Week 7 · 10 units · ⬜ Backlog
+#### UTH-1 Orders, pricing snapshots and lifecycle contract · Week 7 · 10 units · 🟪 Review
+
+Branch: `feature/UTH-1-order-contract` · Published in [`docs/orders/UTH-1-order-contract.md`](docs/orders/UTH-1-order-contract.md), `packages/shared/src/schemas/order.schema.ts`, and `packages/shared/src/types/order.types.ts`.
 
 Prerequisites: none. **This is the most-blocking open contract.**
 
 **Work steps**
-- [ ] Design the cart, checkout, order, cancellation and history contract (draft exists in `architecture.md` §8.4 and §9; review and publish it)
-- [ ] Integer minor-unit LKR amounts, server-validated item prices, delivery-fee snapshots, customer-scoped idempotency key
-- [ ] Order lifecycle and allowed actor per transition, agreed with Subasinghe and Sharupan (`OrderStatus` enum already exists in `packages/shared`)
-- [ ] Read contracts for customer tracking, admin reports and rider requests
-- [ ] Record unresolved business decisions and example valid/invalid requests
+- [x] Design the cart, checkout, order, cancellation and history contract (`packages/shared/src/schemas/order.schema.ts`, `packages/shared/src/types/order.types.ts`, `docs/orders/UTH-1-order-contract.md`)
+- [x] Integer minor-unit LKR amounts, server-validated item prices, delivery-fee snapshots, customer-scoped idempotency key (`npx tsx src/test/order-contract.unit.test.ts`)
+- [x] Order lifecycle and allowed actor per transition, agreed with Subasinghe and Sharupan (`ORDER_TRANSITIONS` & `canTransitionOrderStatus` in `order.schema.ts`, verified via `npx tsx src/test/order-contract.unit.test.ts`)
+- [x] Read contracts for customer tracking, admin reports and rider requests (`OrderDto`, `RiderAvailableOrderDto`, aligned with `AdminOrderRowDto` / `AdminOrderDetailDto`)
+- [x] Record unresolved business decisions and example valid/invalid requests (`docs/orders/UTH-1-order-contract.md`)
 
 **Completion checks**
-- [ ] Shared order schema, cancellation rule proposal, idempotency and pricing snapshot fields published
-- [ ] Lifecycle agreed with Subasinghe/Sharupan; fee/payment interfaces agreed with Kirisshoban
+- [x] Shared order schema, cancellation rule proposal, idempotency and pricing snapshot fields published (`packages/shared`, `docs/orders/UTH-1-order-contract.md`, `npx tsx src/test/order-contract.unit.test.ts`)
+- [ ] Lifecycle agreed with Subasinghe/Sharupan; fee/payment interfaces agreed with Kirisshoban (published for review on PR)
 
 #### UTH-2 Shared backend shell and cart foundation · Week 8 · 15 units · 🟨 In Progress
 
@@ -818,6 +823,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-15 | H.K.A. Uthkarsha | UTH-1 moved to Review: published shared order schemas, DTOs, and lifecycle transition matrix (`packages/shared`), added contract doc (`docs/orders/UTH-1-order-contract.md`), and verified with unit tests (`npx tsx src/test/order-contract.unit.test.ts`). |
 | 2026-12-07 | M. Sharupan | SHA-1 moved to In Progress: drafted report metrics, feedback contract (+ shared zod schemas), operations/reconciliation needs and dashboard wireframes in `docs/admin/` on `feature/SHA-1-admin-dashboard-design`. Awaiting review. |
 | 2026-12-11 | M. Sharupan | SHA-2 started on `feature/SHA-2-dashboard-shell`: report metrics + `GET /admin/reports/summary`, feedback API F1–F7 with audit log, admin Overview/Orders/Reports/Feedback pages (orders on fixtures). Also fixed the admin build (Turbopack root, `.js` imports in shared) and `validateQuery` under Express 5. |
 | 2026-11-08 | T. Saruhasan | Created `develop` branch from `main` (after PR #2 merged `feature/auth`); docs now point to `develop` and describe the feature-branch workflow. |

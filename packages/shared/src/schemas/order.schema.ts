@@ -1,24 +1,41 @@
 import { z } from 'zod';
-import { OrderStatus, PaymentMethod, PaymentStatus, Role } from '../enums';
+import { OrderStatus, Role } from '../enums';
+import type {
+  OrderCancellationDto,
+  OrderDeliveryAddressDto,
+  OrderItemSnapshotDto,
+  OrderPaymentSnapshotDto,
+  OrderPricingSnapshotDto,
+  OrderStatusHistoryEntryDto,
+} from '../types/order.types';
 
 const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid id');
 const orderStatuses = Object.values(OrderStatus) as [OrderStatus, ...OrderStatus[]];
 
 export const ORDER_ITEM_MAX_QUANTITY = 50;
 
+/** Checkout item shape; client-supplied prices are intentionally excluded. */
+export const orderItemInputSchema = z
+  .object({
+    menuItemId: objectIdSchema,
+    quantity: z.number().int().min(1).max(ORDER_ITEM_MAX_QUANTITY),
+  })
+  .strict();
+
+/** Server-owned delivery-address snapshot shape. */
+export const orderDeliveryAddressSchema = z
+  .object({
+    label: z.string().trim().min(1).max(60),
+    zoneName: z.string().trim().min(1).max(64),
+    addressLine1: z.string().trim().min(1).max(200),
+    landmark: z.string().trim().max(120).optional(),
+    instructions: z.string().trim().max(240).optional(),
+  })
+  .strict();
+
 export const createOrderSchema = z
   .object({
-    items: z
-      .array(
-        z
-          .object({
-            menuItemId: objectIdSchema,
-            quantity: z.number().int().min(1).max(ORDER_ITEM_MAX_QUANTITY),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(50),
+    items: z.array(orderItemInputSchema).min(1).max(50),
     deliveryAddressId: objectIdSchema.optional(),
   })
   .strict()
@@ -37,6 +54,50 @@ export const createOrderSchema = z
   });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 
+/** PATCH /api/v1/orders/:id/status (Rider / Admin lifecycle update). */
+export const updateOrderStatusSchema = z
+  .object({
+    status: z.enum(orderStatuses),
+    note: z.string().trim().max(240).optional(),
+  })
+  .strict();
+export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+
+export const ORDER_TRANSITIONS: Record<
+  OrderStatus,
+  Partial<Record<OrderStatus, readonly Role[]>>
+> = {
+  [OrderStatus.PENDING]: {
+    [OrderStatus.ACCEPTED]: [Role.RIDER, Role.ADMIN],
+    [OrderStatus.CANCELLED]: [Role.CUSTOMER, Role.ADMIN],
+  },
+  [OrderStatus.ACCEPTED]: {
+    [OrderStatus.PREPARING]: [Role.ADMIN, Role.RIDER],
+    [OrderStatus.CANCELLED]: [Role.ADMIN],
+  },
+  [OrderStatus.PREPARING]: {
+    [OrderStatus.PICKED_UP]: [Role.RIDER, Role.ADMIN],
+    [OrderStatus.CANCELLED]: [Role.ADMIN],
+  },
+  [OrderStatus.PICKED_UP]: {
+    [OrderStatus.OUT_FOR_DELIVERY]: [Role.RIDER, Role.ADMIN],
+  },
+  [OrderStatus.OUT_FOR_DELIVERY]: {
+    [OrderStatus.DELIVERED]: [Role.RIDER, Role.ADMIN],
+  },
+  [OrderStatus.DELIVERED]: {},
+  [OrderStatus.CANCELLED]: {},
+};
+
+export function canTransitionOrderStatus(
+  from: OrderStatus,
+  to: OrderStatus,
+  actorRole: Role,
+): boolean {
+  const allowedRoles = ORDER_TRANSITIONS[from]?.[to];
+  return Array.isArray(allowedRoles) && allowedRoles.includes(actorRole);
+}
+
 export const customerOrderListQuerySchema = z.object({
   status: z.enum(orderStatuses).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -46,35 +107,16 @@ export type CustomerOrderListQuery = z.infer<typeof customerOrderListQuerySchema
 
 export const cancelOrderSchema = z
   .object({
-    reason: z.string().trim().min(1).max(300).optional(),
+    reason: z.string().trim().min(3).max(240).optional(),
   })
   .strict()
   .default({});
 export type CancelOrderInput = z.infer<typeof cancelOrderSchema>;
 
-export interface OrderItemDto {
-  menuItemId: string;
-  name: string;
-  unitPrice: number;
-  quantity: number;
-  subtotal: number;
-}
+export type OrderItemDto = OrderItemSnapshotDto;
+export type OrderStatusHistoryDto = OrderStatusHistoryEntryDto;
 
-export interface OrderStatusHistoryDto {
-  status: OrderStatus;
-  at: string;
-  byRole: Role;
-  note?: string;
-}
-
-export interface OrderDeliveryAddressDto {
-  label: string;
-  zoneName: string;
-  addressLine1: string;
-  landmark?: string;
-  instructions?: string;
-}
-
+/** Monetary fields in customer order DTOs use integer LKR minor units (cents). */
 export interface CustomerOrderDto {
   id: string;
   orderNo: string;
@@ -82,25 +124,11 @@ export interface CustomerOrderDto {
   status: OrderStatus;
   restaurantName: string;
   items: OrderItemDto[];
-  pricing: {
-    itemsSubtotal: number;
-    deliveryFee: number;
-    total: number;
-  };
+  pricing: OrderPricingSnapshotDto;
   deliveryAddress: OrderDeliveryAddressDto;
-  payment: {
-    method: PaymentMethod;
-    status: PaymentStatus;
-    expected: number;
-    amountCollected: number | null;
-    collectedAt: string | null;
-  };
+  payment: OrderPaymentSnapshotDto;
   statusHistory: OrderStatusHistoryDto[];
-  cancellation: {
-    byRole: Role;
-    reason?: string;
-    at: string;
-  } | null;
+  cancellation: OrderCancellationDto | null;
 }
 
 export type CustomerOrderListItemDto = Pick<
