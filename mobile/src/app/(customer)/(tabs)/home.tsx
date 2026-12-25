@@ -29,6 +29,37 @@ function statusLabel(status: OrderStatus): string {
 export default function CustomerHomeScreen() {
   const { user, signOut } = useAuth();
   const { itemCount } = useCart();
+import React, { useMemo, useState } from 'react';
+import {
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { DROP_OFF_POINTS, type DropOffPointId } from '@unideliver/shared';
+import { authApi } from '@/api/auth.api';
+import { useAuth } from '@/features/auth';
+import {
+  HOME_CATEGORIES,
+  POPULAR_OUTLETS_FIXTURE,
+  type CategoryId,
+  type OutletPreview,
+} from '@/features/catalogue/fixtures';
+import { Brand, Font } from '@/theme/brand';
+
+const AVATAR_IMG = require('../../../../assets/images/home/avatar.jpg');
+const PROMO_BOWL_IMG = require('../../../../assets/images/home/promo-bowl.jpg');
+
+export default function CustomerHomeScreen() {
+  const { user, refreshUser } = useAuth();
   const router = useRouter();
   const [activeOrder, setActiveOrder] = useState<CustomerOrderListItemDto | null>(null);
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
@@ -58,9 +89,54 @@ export default function CustomerHomeScreen() {
   );
   useOrderRefresh(refreshOrders);
 
-  const handleLogout = async () => {
-    await signOut();
-    router.replace('/(auth)/welcome');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
+  const [showAllOutlets, setShowAllOutlets] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [selectedOutlet, setSelectedOutlet] = useState<OutletPreview | null>(null);
+
+  const activeDropOffLabel = useMemo(() => {
+    const match = DROP_OFF_POINTS.find(p => p.id === user?.dropOffPoint);
+    return match?.label ?? 'Campus entrance';
+  }, [user?.dropOffPoint]);
+
+  const filteredOutlets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = POPULAR_OUTLETS_FIXTURE.filter(outlet => {
+      if (selectedCategory && !outlet.categories.includes(selectedCategory)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        outlet.name.toLowerCase().includes(q) ||
+        outlet.tags.toLowerCase().includes(q)
+      );
+    });
+    if (!showAllOutlets && !q && !selectedCategory) {
+      return list.slice(0, 2);
+    }
+    return list;
+  }, [searchQuery, selectedCategory, showAllOutlets]);
+
+  const handleSelectDropOff = async (pointId: DropOffPointId) => {
+    setSavingLocation(true);
+    try {
+      await authApi.updateMe({
+        name: user?.name || 'Campus Customer',
+        dropOffPoint: pointId,
+      });
+      await refreshUser();
+      setPickerOpen(false);
+    } catch {
+      setPickerOpen(false);
+    } finally {
+      setSavingLocation(false);
+    }
+  };
+
+  const toggleCategory = (id: CategoryId) => {
+    setSelectedCategory(prev => (prev === id ? null : id));
   };
 
   return (
@@ -105,21 +181,64 @@ export default function CustomerHomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Top Location & Profile Header */}
+        <View style={styles.headerRow}>
+          <TouchableOpacity
+            style={styles.locationBtn}
+            activeOpacity={0.75}
+            onPress={() => setPickerOpen(true)}
+          >
+            <View style={styles.pinCircle}>
+              <Ionicons name="location" size={18} color={Brand.amber} />
+            </View>
+            <View>
+              <Text style={styles.deliverToLabel}>Deliver to</Text>
+              <View style={styles.locationValueRow}>
+                <Text style={styles.locationValue} numberOfLines={1}>
+                  {activeDropOffLabel}
+                </Text>
+                <Ionicons name="chevron-down" size={14} color={Brand.ink} />
+              </View>
+            </View>
+          </TouchableOpacity>
 
-        {/* User Card */}
-        <View style={styles.userCard}>
-          <View style={styles.roleTag}>
-            <Text style={styles.roleText}>CUSTOMER ACCOUNT</Text>
-          </View>
-          <Text style={styles.phoneText}>📞 {user?.phone}</Text>
-          {user?.email ? <Text style={styles.emailText}>✉️ {user.email}</Text> : null}
-          <Text style={styles.statusText}>Status: <Text style={styles.activeStatus}>{user?.status}</Text></Text>
+          <TouchableOpacity
+            style={styles.avatarRing}
+            activeOpacity={0.8}
+            onPress={() => router.push('/(customer)/(tabs)/profile')}
+            accessibilityLabel="Open profile"
+          >
+            <Image source={AVATAR_IMG} style={styles.avatarImg} />
+          </TouchableOpacity>
         </View>
 
-        {/* Banner */}
-        <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>Fast Campus Delivery 🚀</Text>
-          <Text style={styles.bannerDesc}>All food orders are Cash on Delivery directly to your hostel entrance.</Text>
+        {/* Greeting Headline */}
+        <Text style={styles.headline}>What are you craving?</Text>
+
+        {/* Search Bar */}
+        <View style={styles.searchWrap}>
+          <Ionicons name="search" size={17} color={Brand.inkMuted} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search food and essentials"
+            placeholderTextColor={Brand.inkMuted}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={17} color={Brand.inkMuted} />
+            </TouchableOpacity>
+          )}
         </View>
 
         {activeOrder ? (
@@ -175,27 +294,211 @@ export default function CustomerHomeScreen() {
                 <Text style={styles.restaurantName}>{outlet}</Text>
                 <Text style={styles.restaurantMeta}>Open now • Avg 25 mins • LKR 100 delivery fee</Text>
               </View>
+        {/* Promotional Banner */}
+        <TouchableOpacity
+          style={styles.promoCard}
+          activeOpacity={0.9}
+          onPress={() => setShowAllOutlets(true)}
+        >
+          <View style={styles.promoCopy}>
+            <Text style={styles.promoTitle}>{'Your next\nstudy break'}</Text>
+            <View style={styles.promoCtaRow}>
+              <Text style={styles.promoCtaText}>Find your favourites</Text>
+              <Text style={styles.promoCtaArrow}>→</Text>
             </View>
-          ))}
+          </View>
+          <View style={styles.promoImageWrap}>
+            <View style={styles.promoCircleBorder}>
+              <Image source={PROMO_BOWL_IMG} style={styles.promoImage} />
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        {/* 4 Category Tiles */}
+        <View style={styles.categoriesGrid}>
+          {HOME_CATEGORIES.map(cat => {
+            const active = selectedCategory === cat.id;
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={styles.categoryItem}
+                activeOpacity={0.78}
+                onPress={() => toggleCategory(cat.id)}
+              >
+                <View style={[styles.categoryTile, active && styles.categoryTileActive]}>
+                  <MaterialCommunityIcons
+                    name={cat.icon}
+                    size={30}
+                    color={active ? Brand.green : cat.iconColor}
+                  />
+                </View>
+                <Text style={[styles.categoryLabel, active && styles.categoryLabelActive]}>
+                  {cat.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
+
+        {/* Popular Nearby Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            {selectedCategory
+              ? `${HOME_CATEGORIES.find(c => c.id === selectedCategory)?.label ?? 'Popular'} nearby`
+              : 'Popular nearby'}
+          </Text>
+          <TouchableOpacity
+            style={styles.seeAllBtn}
+            onPress={() => {
+              setSelectedCategory(null);
+              setSearchQuery('');
+              setShowAllOutlets(v => !v);
+            }}
+          >
+            <Text style={styles.seeAllText}>{showAllOutlets ? 'Show less' : 'See all'}</Text>
+            <Ionicons name="chevron-forward" size={13} color={Brand.inkSoft} />
+          </TouchableOpacity>
+        </View>
+
+        {filteredOutlets.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No matching outlets</Text>
+            <Text style={styles.emptySub}>Try clearing your search or choosing another category.</Text>
+            <TouchableOpacity
+              style={styles.resetPill}
+              onPress={() => {
+                setSearchQuery('');
+                setSelectedCategory(null);
+              }}
+            >
+              <Text style={styles.resetPillText}>Reset filters</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.outletsGrid}>
+            {filteredOutlets.map(outlet => (
+              <TouchableOpacity
+                key={outlet.id}
+                style={styles.outletCard}
+                activeOpacity={0.85}
+                onPress={() => setSelectedOutlet(outlet)}
+              >
+                <View style={styles.outletImageWrap}>
+                  <Image source={outlet.image} style={styles.outletImage} />
+                </View>
+                <View style={styles.outletBody}>
+                  <View>
+                    <Text style={styles.outletName} numberOfLines={1}>
+                      {outlet.name}
+                    </Text>
+                    <Text style={styles.outletTags} numberOfLines={1}>
+                      {outlet.tags}
+                    </Text>
+                  </View>
+                  <View style={styles.outletFooter}>
+                    <View style={styles.etaRow}>
+                      <Ionicons name="time-outline" size={13} color={Brand.inkSoft} />
+                      <Text style={styles.etaText}>{outlet.eta}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={13} color={Brand.inkMuted} />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </ScrollView>
+
+      {/* Drop-off Point Picker Modal */}
+      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setPickerOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
+            <Text style={styles.modalTitle}>Choose campus drop-off point</Text>
+            <Text style={styles.modalSub}>Your orders will be delivered here by default.</Text>
+            <View style={styles.dropOffList}>
+              {DROP_OFF_POINTS.map(point => {
+                const isSelected = user?.dropOffPoint === point.id;
+                return (
+                  <TouchableOpacity
+                    key={point.id}
+                    style={[styles.dropOffOption, isSelected && styles.dropOffOptionActive]}
+                    disabled={savingLocation}
+                    onPress={() => handleSelectDropOff(point.id)}
+                  >
+                    <Ionicons
+                      name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                      size={18}
+                      color={isSelected ? Brand.green : Brand.inkMuted}
+                    />
+                    <Text style={[styles.dropOffOptionText, isSelected && styles.dropOffOptionTextActive]}>
+                      {point.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Outlet Preview Modal (until live Restaurant Menu screen & catalogue API land) */}
+      <Modal
+        visible={Boolean(selectedOutlet)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedOutlet(null)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedOutlet(null)}>
+          <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
+            {selectedOutlet && (
+              <>
+                <Image source={selectedOutlet.image} style={styles.modalHeroImg} />
+                <Text style={styles.modalTitle}>{selectedOutlet.name}</Text>
+                <Text style={styles.modalSub}>{selectedOutlet.tags}</Text>
+                <View style={styles.modalMetaRow}>
+                  <Text style={styles.modalMetaPill}>⏱ {selectedOutlet.eta}</Text>
+                  <Text style={styles.modalMetaPill}>🛵 LKR {selectedOutlet.deliveryFeeLkr} delivery</Text>
+                </View>
+                <Text style={styles.fixtureNote}>
+                  Preview data — live menu items will appear here once the catalogue API is connected.
+                </Text>
+                <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setSelectedOutlet(null)}>
+                  <Text style={styles.modalCloseText}>Close</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
-    backgroundColor: '#0B0F19',
+    backgroundColor: Brand.cream,
+  },
+  scroll: {
+    flex: 1,
   },
   content: {
-    padding: 20,
-    gap: 20,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 28,
   },
-  header: {
+  headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  locationBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    marginRight: 12,
   },
   headerActions: {
     flexDirection: 'row',
@@ -253,66 +556,167 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.2)',
   },
-  logoutText: {
-    color: '#EF4444',
-    fontSize: 12,
-    fontWeight: '700',
+  locationValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  userCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 16,
+  locationValue: {
+    fontFamily: Font.bold,
+    fontSize: 14,
+    color: Brand.ink,
+    letterSpacing: -0.2,
+    maxWidth: 210,
+  },
+  avatarRing: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 2,
+    borderColor: Brand.surface,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  headline: {
+    fontFamily: Font.extrabold,
+    fontSize: 26,
+    color: Brand.green,
+    letterSpacing: -0.6,
+    lineHeight: 32,
+    marginBottom: 16,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F2EFE9',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 46,
+    marginBottom: 18,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: Font.regular,
+    fontSize: 14,
+    color: Brand.ink,
+    paddingVertical: 0,
+  },
+  promoCard: {
+    height: 130,
+    backgroundColor: Brand.green,
+    borderRadius: 22,
+    overflow: 'hidden',
+    paddingLeft: 18,
+    paddingRight: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+    shadowColor: Brand.greenDark,
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  promoCopy: {
+    flex: 1,
+    paddingRight: 8,
     gap: 8,
   },
-  roleTag: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+  promoTitle: {
+    fontFamily: Font.extrabold,
+    fontSize: 19,
+    color: Brand.surface,
+    lineHeight: 24,
+    letterSpacing: -0.3,
   },
-  roleText: {
-    color: '#60A5FA',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+  promoCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
-  phoneText: {
-    color: '#E2E8F0',
+  promoCtaText: {
+    fontFamily: Font.semibold,
+    fontSize: 12.5,
+    color: Brand.greenTint,
+  },
+  promoCtaArrow: {
+    fontFamily: Font.bold,
     fontSize: 14,
+    color: Brand.greenTint,
   },
-  emailText: {
-    color: '#94A3B8',
-    fontSize: 13,
+  promoImageWrap: {
+    width: 128,
+    height: 128,
+    marginRight: -16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  statusText: {
-    color: '#94A3B8',
-    fontSize: 13,
+  promoCircleBorder: {
+    width: 124,
+    height: 124,
+    borderRadius: 62,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
   },
-  activeStatus: {
-    color: '#10B981',
-    fontWeight: '700',
-    textTransform: 'capitalize',
+  promoImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
-  banner: {
-    backgroundColor: 'rgba(255, 107, 0, 0.12)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 0, 0.25)',
-    padding: 16,
+  categoriesGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 24,
   },
-  bannerTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FF7A1A',
+  categoryItem: {
+    flex: 1,
+    alignItems: 'center',
   },
-  bannerDesc: {
-    fontSize: 13,
-    color: '#CBD5E1',
-    marginTop: 4,
-    lineHeight: 18,
+  categoryTile: {
+    width: 68,
+    height: 68,
+    borderRadius: 18,
+    backgroundColor: '#F2EFE9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  categoryTileActive: {
+    backgroundColor: '#E5F4EA',
+    borderColor: Brand.green,
+  },
+  categoryLabel: {
+    fontFamily: Font.semibold,
+    fontSize: 12,
+    color: Brand.ink,
+    marginTop: 8,
+    letterSpacing: -0.2,
+  },
+  categoryLabelActive: {
+    color: Brand.green,
+    fontFamily: Font.bold,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
   },
   activeOrderCard: {
     backgroundColor: 'rgba(255, 107, 0, 0.08)',
@@ -397,10 +801,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#F8FAFC',
-    marginTop: 4,
+    fontFamily: Font.extrabold,
+    fontSize: 17,
+    color: Brand.ink,
+    letterSpacing: -0.3,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -410,35 +814,193 @@ const styles = StyleSheet.create({
   restaurantList: {
     gap: 12,
   },
-  restaurantCard: {
+  seeAllText: {
+    fontFamily: Font.semibold,
+    fontSize: 12.5,
+    color: Brand.inkSoft,
+  },
+  outletsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 12,
+  },
+  outletCard: {
+    width: '48.2%',
+    backgroundColor: Brand.surface,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#EFECE6',
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  outletImageWrap: {
+    width: '100%',
+    height: 104,
+    backgroundColor: Brand.creamDeep,
+  },
+  outletImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  outletBody: {
+    padding: 10,
+    gap: 10,
+  },
+  outletName: {
+    fontFamily: Font.extrabold,
+    fontSize: 13.5,
+    color: Brand.ink,
+    letterSpacing: -0.2,
+  },
+  outletTags: {
+    fontFamily: Font.medium,
+    fontSize: 10.5,
+    color: Brand.inkMuted,
+    marginTop: 2,
+  },
+  outletFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    gap: 14,
+    justifyContent: 'space-between',
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F5F3EE',
   },
-  restaurantIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  etaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  etaText: {
+    fontFamily: Font.semibold,
+    fontSize: 10.5,
+    color: Brand.inkSoft,
+  },
+  emptyCard: {
+    backgroundColor: Brand.surface,
+    borderRadius: 18,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Brand.border,
+    gap: 6,
+  },
+  emptyTitle: {
+    fontFamily: Font.bold,
+    fontSize: 15,
+    color: Brand.ink,
+  },
+  emptySub: {
+    fontFamily: Font.regular,
+    fontSize: 13,
+    color: Brand.inkSoft,
+    textAlign: 'center',
+  },
+  resetPill: {
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: Brand.green,
+  },
+  resetPillText: {
+    fontFamily: Font.semibold,
+    fontSize: 12.5,
+    color: Brand.surface,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
     justifyContent: 'center',
+    padding: 20,
+  },
+  modalSheet: {
+    backgroundColor: Brand.surface,
+    borderRadius: 22,
+    padding: 20,
+    gap: 10,
+  },
+  modalHeroImg: {
+    width: '100%',
+    height: 140,
+    borderRadius: 14,
+    marginBottom: 4,
+  },
+  modalTitle: {
+    fontFamily: Font.extrabold,
+    fontSize: 18,
+    color: Brand.ink,
+  },
+  modalSub: {
+    fontFamily: Font.regular,
+    fontSize: 13,
+    color: Brand.inkSoft,
+  },
+  dropOffList: {
+    marginTop: 6,
+    gap: 8,
+  },
+  dropOffOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: Brand.cream,
+    borderWidth: 1,
+    borderColor: Brand.border,
+  },
+  dropOffOptionActive: {
+    backgroundColor: '#E8F4EC',
+    borderColor: Brand.green,
+  },
+  dropOffOptionText: {
+    fontFamily: Font.medium,
+    fontSize: 14,
+    color: Brand.ink,
+  },
+  dropOffOptionTextActive: {
+    fontFamily: Font.bold,
+    color: Brand.green,
+  },
+  modalMetaRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 2,
+  },
+  modalMetaPill: {
+    fontFamily: Font.semibold,
+    fontSize: 12,
+    color: Brand.green,
+    backgroundColor: '#E8F4EC',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  fixtureNote: {
+    fontFamily: Font.regular,
+    fontSize: 12,
+    color: Brand.inkMuted,
+    marginTop: 4,
+    lineHeight: 17,
+  },
+  modalCloseBtn: {
+    marginTop: 6,
+    backgroundColor: Brand.green,
+    paddingVertical: 12,
+    borderRadius: 999,
     alignItems: 'center',
   },
-  restaurantInfo: {
-    flex: 1,
-  },
-  restaurantName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  restaurantMeta: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
+  modalCloseText: {
+    fontFamily: Font.bold,
+    fontSize: 14,
+    color: Brand.surface,
   },
 });
