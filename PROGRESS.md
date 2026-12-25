@@ -402,13 +402,13 @@ Prerequisites: none
 Prerequisites: ALL-P1; SAR-2 auth contract; UTH-2 order contract
 
 **Work steps**
-- [ ] Rider navigation, profile view, request list and delivery detail screens. The `(rider)` route group and an `available` tab placeholder already exist and use shared auth.
+- [ ] Rider navigation, profile view, request list and delivery detail screens. Available, Active and Profile UI shells now use the shared app design system and rider tabs; active/request data remains disconnected because rider endpoints are not implemented.
 - [x] Reuse Saruhasan's identity/profile service (riders sign in through the same `/auth/login`; `rider.vehicleNo` / `isAvailable` on the user model)
 - [ ] Reuse Uthkarsha's order model
 - [ ] Assignment persistence and service interfaces
 - [ ] Contract fixtures for assignment controls for Sharupan
 - [ ] Role guards, minimal available-request fields, loading/empty/error states
-- [ ] Separate fixture mode from live mode; list incomplete dependencies
+- [ ] Separate fixture mode from live mode; list incomplete dependencies. No fake rider data is used; live request and assigned-delivery integration awaits the rider API and assigned-order response contract.
 
 **Completion checks**
 - [ ] Rider navigation lives in the shared Expo app and uses shared authentication (route group exists; real screens pending)
