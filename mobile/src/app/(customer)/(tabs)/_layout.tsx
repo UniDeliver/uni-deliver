@@ -5,13 +5,6 @@ import { Brand, Font } from '@/theme/brand';
 
 export default function CustomerTabsLayout() {
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0F19' } }}>
-      <Stack.Screen name="home" />
-      <Stack.Screen name="cart" />
-      <Stack.Screen name="orders" />
-      <Stack.Screen name="order/[orderId]" />
-      <Stack.Screen name="feedback/[orderId]" />
-    </Stack>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -43,6 +36,15 @@ export default function CustomerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="orders"
+        options={{
+          title: 'Orders',
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons name={focused ? 'bag-handle' : 'bag-handle-outline'} size={size - 2} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="feedback"
         options={{
           title: 'Feedback',
@@ -64,6 +66,10 @@ export default function CustomerTabsLayout() {
           ),
         }}
       />
+      {/* Sub-screens navigated via router.push, hidden from the bottom tab bar */}
+      <Tabs.Screen name="cart" options={{ href: null }} />
+      <Tabs.Screen name="order/[orderId]" options={{ href: null }} />
+      <Tabs.Screen name="feedback/[orderId]" options={{ href: null }} />
     </Tabs>
   );
 }

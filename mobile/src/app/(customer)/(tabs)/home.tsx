@@ -1,39 +1,9 @@
-import React, { useCallback, useState } from 'react';
-import {
-  RefreshControl,
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@/features/auth';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
-import { useCart } from '@/features/cart/CartContext';
-import { OrderStatus } from '@unideliver/shared';
-import type { CustomerOrderListItemDto } from '@unideliver/shared';
-import { ApiError } from '@/api/client';
-import { ordersApi } from '@/api/orders.api';
-import { useOrderRefresh } from '@/features/orders/use-order-refresh';
-
-function isActiveOrder(order: CustomerOrderListItemDto): boolean {
-  return order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.CANCELLED;
-}
-
-function statusLabel(status: OrderStatus): string {
-  return status.replaceAll('_', ' ');
-}
-
-export default function CustomerHomeScreen() {
-  const { user, signOut } = useAuth();
-  const { itemCount } = useCart();
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,28 +12,54 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { DROP_OFF_POINTS, type DropOffPointId } from '@unideliver/shared';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import {
+  DROP_OFF_POINTS,
+  OrderStatus,
+  type CustomerOrderListItemDto,
+  type DropOffPointId,
+} from '@unideliver/shared';
 import { authApi } from '@/api/auth.api';
+import { ApiError } from '@/api/client';
+import { ordersApi } from '@/api/orders.api';
 import { useAuth } from '@/features/auth';
+import { useCart } from '@/features/cart/CartContext';
 import {
   HOME_CATEGORIES,
   POPULAR_OUTLETS_FIXTURE,
   type CategoryId,
   type OutletPreview,
 } from '@/features/catalogue/fixtures';
+import { useOrderRefresh } from '@/features/orders/use-order-refresh';
 import { Brand, Font } from '@/theme/brand';
 
 const AVATAR_IMG = require('../../../../assets/images/home/avatar.jpg');
 const PROMO_BOWL_IMG = require('../../../../assets/images/home/promo-bowl.jpg');
 
+function isActiveOrder(order: CustomerOrderListItemDto): boolean {
+  return order.status !== OrderStatus.DELIVERED && order.status !== OrderStatus.CANCELLED;
+}
+
+function statusLabel(status: OrderStatus): string {
+  return status.replace(/_/g, ' ');
+}
+
 export default function CustomerHomeScreen() {
   const { user, refreshUser } = useAuth();
+  const { itemCount } = useCart();
   const router = useRouter();
+
   const [activeOrder, setActiveOrder] = useState<CustomerOrderListItemDto | null>(null);
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
+  const [showAllOutlets, setShowAllOutlets] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [selectedOutlet, setSelectedOutlet] = useState<OutletPreview | null>(null);
 
   const refreshOrders = useCallback(async () => {
     setOrdersRefreshing(true);
@@ -88,13 +84,6 @@ export default function CustomerHomeScreen() {
     }, [refreshOrders]),
   );
   useOrderRefresh(refreshOrders);
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
-  const [showAllOutlets, setShowAllOutlets] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [savingLocation, setSavingLocation] = useState(false);
-  const [selectedOutlet, setSelectedOutlet] = useState<OutletPreview | null>(null);
 
   const activeDropOffLabel = useMemo(() => {
     const match = DROP_OFF_POINTS.find(p => p.id === user?.dropOffPoint);
@@ -140,55 +129,24 @@ export default function CustomerHomeScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={ordersRefreshing}
-            onRefresh={() => { void refreshOrders(); }}
-            tintColor="#FF7A1A"
-            colors={['#FF7A1A']}
-          />
-        }
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Deliver to Sabra Campus</Text>
-            <Text style={styles.userName}>Hello, {user?.name || 'Customer'} 👋</Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.cartButton}
-              onPress={() => router.push('/(customer)/(tabs)/cart')}
-              accessibilityRole="button"
-              accessibilityLabel={
-                itemCount > 0
-                  ? `Open cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
-                  : 'Open cart'
-              }
-            >
-              <Feather name="shopping-cart" size={18} color="#FFFFFF" />
-              {itemCount > 0 ? (
-                <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>{itemCount > 99 ? '99+' : itemCount}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-              <Text style={styles.logoutText}>Sign out</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={ordersRefreshing}
+            onRefresh={() => {
+              void refreshOrders();
+            }}
+            tintColor={Brand.green}
+            colors={[Brand.green]}
+          />
+        }
       >
-        {/* Top Location & Profile Header */}
+        {/* Top Location, Cart & Profile Header */}
         <View style={styles.headerRow}>
           <TouchableOpacity
             style={styles.locationBtn}
@@ -209,14 +167,35 @@ export default function CustomerHomeScreen() {
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.avatarRing}
-            activeOpacity={0.8}
-            onPress={() => router.push('/(customer)/(tabs)/profile')}
-            accessibilityLabel="Open profile"
-          >
-            <Image source={AVATAR_IMG} style={styles.avatarImg} />
-          </TouchableOpacity>
+          <View style={styles.headerRight}>
+            <TouchableOpacity
+              style={styles.cartBtn}
+              activeOpacity={0.8}
+              onPress={() => router.push('/(customer)/(tabs)/cart')}
+              accessibilityRole="button"
+              accessibilityLabel={
+                itemCount > 0
+                  ? `Open cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
+                  : 'Open cart'
+              }
+            >
+              <Feather name="shopping-cart" size={17} color={Brand.green} />
+              {itemCount > 0 ? (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{itemCount > 99 ? '99+' : itemCount}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.avatarRing}
+              activeOpacity={0.8}
+              onPress={() => router.push('/(customer)/(tabs)/profile')}
+              accessibilityLabel="Open profile"
+            >
+              <Image source={AVATAR_IMG} style={styles.avatarImg} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Greeting Headline */}
@@ -241,59 +220,31 @@ export default function CustomerHomeScreen() {
           )}
         </View>
 
+        {/* Active Order Tracking Banner (when an order is in progress) */}
         {activeOrder ? (
           <TouchableOpacity
             style={styles.activeOrderCard}
-            onPress={() => router.push({
-              pathname: '/(customer)/(tabs)/order/[orderId]',
-              params: { orderId: activeOrder.id },
-            })}
-            accessibilityRole="button"
-            accessibilityLabel={`Track active order ${activeOrder.orderNo}, ${statusLabel(activeOrder.status)}`}
+            activeOpacity={0.88}
+            onPress={() => router.push(`/(customer)/(tabs)/order/${activeOrder.id}`)}
           >
-            <View style={styles.activeOrderTop}>
-              <View>
-                <Text style={styles.activeOrderEyebrow}>ACTIVE ORDER</Text>
-                <Text style={styles.activeOrderNumber}>{activeOrder.orderNo}</Text>
-              </View>
-              <View style={styles.activeOrderStatus}>
-                <Text style={styles.activeOrderStatusText}>{statusLabel(activeOrder.status)}</Text>
+            <View style={styles.activeOrderLeft}>
+              <View style={styles.activeOrderDot} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.activeOrderEyebrow}>Active order • {activeOrder.orderNo}</Text>
+                <Text style={styles.activeOrderTitle} numberOfLines={1}>
+                  {statusLabel(activeOrder.status)}
+                </Text>
               </View>
             </View>
-            <View style={styles.activeOrderBottom}>
-              <Text style={styles.activeOrderRestaurant}>{activeOrder.restaurantName}</Text>
-              <View style={styles.trackAction}>
-                <Text style={styles.trackActionText}>Track order</Text>
-                <Feather name="arrow-right" size={15} color="#FF7A1A" />
-              </View>
+            <View style={styles.activeOrderCta}>
+              <Text style={styles.activeOrderCtaText}>Track</Text>
+              <Ionicons name="chevron-forward" size={14} color={Brand.green} />
             </View>
           </TouchableOpacity>
+        ) : ordersError ? (
+          <Text style={styles.ordersErrorText}>{ordersError}</Text>
         ) : null}
-        {ordersError ? <Text style={styles.ordersError}>{ordersError}</Text> : null}
-        <TouchableOpacity
-          style={styles.myOrdersButton}
-          onPress={() => router.push('/(customer)/(tabs)/orders')}
-          accessibilityRole="button"
-        >
-          <Feather name="list" size={18} color="#FF7A1A" />
-          <Text style={styles.myOrdersButtonText}>My orders & history</Text>
-          <Feather name="chevron-right" size={18} color="#FF7A1A" />
-        </TouchableOpacity>
 
-        {/* Quick Menu Preview */}
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Featured Restaurants</Text>
-        </View>
-        <View style={styles.restaurantList}>
-          {['Main Cafeteria', 'Campus Bakehouse', 'Pambahinna Food Court', 'Belihuloya Spice Inn'].map((outlet, i) => (
-            <View key={i} style={styles.restaurantCard}>
-              <View style={styles.restaurantIcon}>
-                <Text style={{ fontSize: 24 }}>🍛</Text>
-              </View>
-              <View style={styles.restaurantInfo}>
-                <Text style={styles.restaurantName}>{outlet}</Text>
-                <Text style={styles.restaurantMeta}>Open now • Avg 25 mins • LKR 100 delivery fee</Text>
-              </View>
         {/* Promotional Banner */}
         <TouchableOpacity
           style={styles.promoCard}
@@ -441,7 +392,7 @@ export default function CustomerHomeScreen() {
         </Pressable>
       </Modal>
 
-      {/* Outlet Preview Modal (until live Restaurant Menu screen & catalogue API land) */}
+      {/* Outlet Preview Modal */}
       <Modal
         visible={Boolean(selectedOutlet)}
         transparent
@@ -462,8 +413,17 @@ export default function CustomerHomeScreen() {
                 <Text style={styles.fixtureNote}>
                   Preview data — live menu items will appear here once the catalogue API is connected.
                 </Text>
-                <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setSelectedOutlet(null)}>
-                  <Text style={styles.modalCloseText}>Close</Text>
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={() => {
+                    setSelectedOutlet(null);
+                    router.push('/(customer)/(tabs)/cart');
+                  }}
+                >
+                  <Text style={styles.modalCloseText}>Open Cart & Checkout</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setSelectedOutlet(null)}>
+                  <Text style={styles.modalSecondaryText}>Close</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -498,63 +458,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flex: 1,
-    marginRight: 12,
+    marginRight: 10,
   },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  greeting: {
-    fontSize: 12,
-    color: '#94A3B8',
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  userName: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  cartButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+  pinCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#FEF3C7',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cartBadge: {
-    position: 'absolute',
-    top: -5,
-    right: -5,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    backgroundColor: '#FF6B00',
-    borderWidth: 2,
-    borderColor: '#0B0F19',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cartBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-    lineHeight: 12,
-  },
-  logoutButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.2)',
+  deliverToLabel: {
+    fontFamily: Font.medium,
+    fontSize: 11,
+    color: Brand.inkMuted,
+    lineHeight: 14,
   },
   locationValueRow: {
     flexDirection: 'row',
@@ -566,7 +484,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Brand.ink,
     letterSpacing: -0.2,
-    maxWidth: 210,
+    maxWidth: 185,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  cartBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F2EFE9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  cartBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Brand.amber,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  cartBadgeText: {
+    fontFamily: Font.bold,
+    fontSize: 10,
+    color: Brand.ink,
   },
   avatarRing: {
     width: 38,
@@ -601,7 +550,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingHorizontal: 14,
     height: 46,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   searchIcon: {
     marginRight: 10,
@@ -612,6 +561,58 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Brand.ink,
     paddingVertical: 0,
+  },
+  activeOrderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#E8F4EC',
+    borderWidth: 1,
+    borderColor: '#C8E6D2',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 16,
+    gap: 10,
+  },
+  activeOrderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  activeOrderDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Brand.green,
+  },
+  activeOrderEyebrow: {
+    fontFamily: Font.semibold,
+    fontSize: 11,
+    color: Brand.greenMid,
+  },
+  activeOrderTitle: {
+    fontFamily: Font.bold,
+    fontSize: 13.5,
+    color: Brand.ink,
+    textTransform: 'capitalize',
+  },
+  activeOrderCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  activeOrderCtaText: {
+    fontFamily: Font.bold,
+    fontSize: 12.5,
+    color: Brand.green,
+  },
+  ordersErrorText: {
+    fontFamily: Font.medium,
+    fontSize: 12,
+    color: Brand.danger,
+    marginBottom: 12,
   },
   promoCard: {
     height: 130,
@@ -718,101 +719,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  activeOrderCard: {
-    backgroundColor: 'rgba(255, 107, 0, 0.08)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 0, 0.3)',
-    padding: 16,
-    gap: 14,
-  },
-  activeOrderTop: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  activeOrderEyebrow: {
-    color: '#FF7A1A',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  activeOrderNumber: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    marginTop: 4,
-  },
-  activeOrderStatus: {
-    backgroundColor: 'rgba(255, 107, 0, 0.15)',
-    borderRadius: 99,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  activeOrderStatusText: {
-    color: '#FF9A52',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'capitalize',
-  },
-  activeOrderBottom: {
-    alignItems: 'center',
-    borderTopColor: 'rgba(255, 107, 0, 0.18)',
-    borderTopWidth: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: 12,
-  },
-  activeOrderRestaurant: {
-    color: '#CBD5E1',
-    flex: 1,
-    fontSize: 13,
-  },
-  trackAction: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 6,
-  },
-  trackActionText: {
-    color: '#FF7A1A',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  ordersError: {
-    color: '#FCA5A5',
-    fontSize: 12,
-  },
-  myOrdersButton: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 12,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: 12,
-    minHeight: 48,
-    paddingHorizontal: 14,
-  },
-  myOrdersButtonText: {
-    color: '#FFFFFF',
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-  },
   sectionTitle: {
     fontFamily: Font.extrabold,
     fontSize: 17,
     color: Brand.ink,
     letterSpacing: -0.3,
   },
-  sectionHeader: {
+  seeAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  restaurantList: {
-    gap: 12,
+    gap: 2,
   },
   seeAllText: {
     fontFamily: Font.semibold,
@@ -1002,5 +918,15 @@ const styles = StyleSheet.create({
     fontFamily: Font.bold,
     fontSize: 14,
     color: Brand.surface,
+  },
+  modalSecondaryBtn: {
+    paddingVertical: 10,
+    borderRadius: 999,
+    alignItems: 'center',
+  },
+  modalSecondaryText: {
+    fontFamily: Font.semibold,
+    fontSize: 13,
+    color: Brand.inkSoft,
   },
 });
