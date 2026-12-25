@@ -1,4 +1,4 @@
-net start MongoDB'use client';
+'use client';
 
 import React, { useState } from 'react';
 import { useAdminAuth } from '../../src/context/AdminAuthContext';

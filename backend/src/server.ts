@@ -2,11 +2,13 @@ import http from 'http';
 import app from './app';
 import { env } from './config/env';
 import { connectDatabase } from './config/db';
+import { OrderModel } from './models/order.model';
 
 async function bootstrap() {
   try {
     // Connect to database
     await connectDatabase();
+    await OrderModel.init();
 
     const server = http.createServer(app);
 

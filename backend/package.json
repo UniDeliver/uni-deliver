@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {
+"scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "seed:admin": "tsx src/scripts/seed-admin.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx src/test/run-all.ts"
   },
   "keywords": [],
   "author": "",
