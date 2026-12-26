@@ -1,4 +1,5 @@
 import assert from 'assert';
+import mongoose from 'mongoose';
 import { AuthService } from '../modules/auth/auth.service';
 import { UsersService } from '../modules/users/users.service';
 import { Role, AccountStatus } from '@unideliver/shared';
@@ -133,7 +134,13 @@ async function runTests() {
   console.log('\n🎉 ALL AUTH TESTS PASSED SUCCESSFULLY!\n');
 }
 
-runTests().catch(err => {
-  console.error('❌ Test failed:', err);
-  process.exit(1);
-});
+runTests()
+  .catch(err => {
+    console.error('❌ Test failed:', err);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect())
+  .catch(err => {
+    console.error('❌ Failed to close Mongoose after tests:', err);
+    process.exitCode = 1;
+  });
