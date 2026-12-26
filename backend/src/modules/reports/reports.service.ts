@@ -1,21 +1,20 @@
-import mongoose from 'mongoose';
 import {
   OrderStatus,
-  ReportOrderRecord,
   ReportSummaryResponse,
   computeDailyBreakdown,
   computeLiveSnapshot,
   computeReportSummary,
   localRangeUtc,
 } from '@unideliver/shared';
+import { OrderModel } from '../../models/order.model';
 import { UserModel } from '../../models/user.model';
+import { toReportRecord } from './order-record';
 
 /**
  * Admin reports (SHA-2). Metric meaning: docs/admin/SHA-1-report-metrics.md.
  *
- * Orders are read from the `orders` collection in the shape of architecture.md §8.4. The Order
- * model belongs to Uthkarsha (UTH-2); until orders are written every metric is 0, which is the
- * correct answer for an empty period. Money is summed on the server, never in the browser.
+ * Orders are read through Uthkarsha's `OrderModel` (UTH-2) and mapped by `toReportRecord`.
+ * An empty period gives 0 on every metric. Money is summed on the server, never in the browser.
  */
 
 const ACTIVE_STATUSES = [
@@ -30,7 +29,6 @@ const PROJECTION = {
   orderNo: 1,
   status: 1,
   placedAt: 1,
-  deliveredAt: 1,
   riderId: 1,
   pricing: 1,
   payment: 1,
@@ -40,33 +38,6 @@ const PROJECTION = {
 } as const;
 
 type RawOrder = Record<string, any>;
-
-function toRecord(o: RawOrder, riderNames: Map<string, string>): ReportOrderRecord {
-  const riderId = o.riderId ? String(o.riderId) : null;
-  return {
-    id: String(o._id),
-    orderNo: o.orderNo,
-    status: o.status,
-    placedAt: o.placedAt,
-    deliveredAt: o.deliveredAt ?? null,
-    riderId,
-    riderName: riderId ? riderNames.get(riderId) ?? null : null,
-    pricing: {
-      itemsSubtotal: o.pricing?.itemsSubtotal ?? 0,
-      deliveryFee: o.pricing?.deliveryFee ?? 0,
-      total: o.pricing?.total ?? 0,
-    },
-    payment: {
-      status: o.payment?.status ?? 'unpaid',
-      amountCollected: o.payment?.amountCollected ?? null,
-      collectedAt: o.payment?.collectedAt ?? null,
-      correctionsNet: o.payment?.correctionsNet ?? null,
-    },
-    cancellation: o.cancellation ?? null,
-    statusHistory: (o.statusHistory ?? []).map((h: RawOrder) => ({ status: h.status, at: h.at })),
-    riderEarningPercentOfFee: o.riderEarningPercentOfFee ?? null,
-  };
-}
 
 async function riderNamesFor(orders: RawOrder[]): Promise<Map<string, string>> {
   const ids = [...new Set(orders.map(o => o.riderId).filter(Boolean).map(String))];
@@ -80,34 +51,32 @@ export class ReportsService {
   static async summary(from: string, to: string): Promise<ReportSummaryResponse> {
     const { start, end } = localRangeUtc(from, to);
     const window = { $gte: start, $lt: end };
-    const orders = mongoose.connection.collection('orders');
 
     // Every order that touches the range on any metric's date basis, plus live ones.
     const [inRange, active] = await Promise.all([
-      orders
-        .find(
-          {
-            $or: [
-              { placedAt: window },
-              { deliveredAt: window },
-              { 'cancellation.at': window },
-              { 'payment.collectedAt': window },
-              { 'statusHistory.at': window },
-            ],
-          },
-          { projection: PROJECTION },
-        )
-        .toArray(),
-      orders.find({ status: { $in: ACTIVE_STATUSES } }, { projection: PROJECTION }).toArray(),
+      OrderModel.find({
+        $or: [
+          { placedAt: window },
+          { 'cancellation.at': window },
+          { 'payment.collectedAt': window },
+          // Delivery time lives in statusHistory, so this also covers deliveries.
+          { 'statusHistory.at': window },
+        ],
+      })
+        .select(PROJECTION)
+        .lean<RawOrder[]>(),
+      OrderModel.find({ status: { $in: ACTIVE_STATUSES } })
+        .select(PROJECTION)
+        .lean<RawOrder[]>(),
     ]);
 
     const names = await riderNamesFor([...inRange, ...active]);
-    const records = inRange.map(o => toRecord(o, names));
+    const records = inRange.map(o => toReportRecord(o, names));
 
     return {
       summary: computeReportSummary(records, from, to),
       daily: computeDailyBreakdown(records, from, to),
-      live: computeLiveSnapshot(active.map(o => toRecord(o, names))),
+      live: computeLiveSnapshot(active.map(o => toReportRecord(o, names))),
       generatedAt: new Date().toISOString(),
     };
   }
