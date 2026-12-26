@@ -136,7 +136,7 @@ These are not finished work. Each one names an owner. Move items to the relevant
 | 6 | `npm test` in `backend/` only prints an error. Tests run with `npx tsx src/test/auth.unit.test.ts`. A real test runner and an API test database are needed. | Uthkarsha (UTH-2) | Medium |
 | 7 | Production build: `npm run build && npm start` in `backend/` needs `@unideliver/shared` built and linked. Development (`tsx`) resolves it from source. | Uthkarsha / Kirisshoban (UTH-6) | Medium (before release) |
 | 8 | Rate limiting is in memory: it resets on restart and won't work across multiple server instances. | Uthkarsha (UTH-6) | Low |
-| 9 | Admin dashboard KPIs are hard-coded. Replace with report queries. | Sharupan (SHA-2/SHA-3) | Low |
+| 9 | ~~Admin dashboard KPIs are hard-coded.~~ Fixed in SHA-2: KPIs come from `GET /admin/reports/summary` and orders from `GET /admin/orders`. | Sharupan (SHA-2) | Done |
 | 10 | Order, catalogue, delivery-zone, settings, feedback and audit-log models from `architecture.md` §8 do not exist in code yet. | Uthkarsha, Dilrukshi, Sharupan | Expected, P2/P3 |
 
 ---
@@ -699,11 +699,11 @@ Branch: `feature/SHA-2-dashboard-shell` (stacked on `feature/SHA-1-admin-dashboa
 Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 
 **Work steps**
-- [x] Dashboard, order list/detail, report and feedback layouts in the admin shell. The overview KPIs now come from `GET /admin/reports/summary` (issue #9). Order list and detail show a "Sample data" banner `(fixture)`.
-- [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. `GET /admin/orders` (UTH) is still needed; switch with `NEXT_PUBLIC_ORDERS_SOURCE=api`.
+- [x] Dashboard, order list/detail, report and feedback layouts in the admin shell. The overview KPIs now come from `GET /admin/reports/summary` (issue #9). Order list, detail and overview read live orders from `GET /admin/orders` (`backend/src/modules/admin-orders/`); sample data only with `NEXT_PUBLIC_ORDERS_SOURCE=fixture`.
+- [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. Reports and the admin order views read Uthkarsha's `OrderModel` (UTH-2); delivery time comes from `statusHistory` (`backend/src/modules/reports/order-record.ts`).
 - [x] Feedback model and submission/admin handling contract with ownership checks. API F1–F7 is under `backend/src/modules/feedback/`, with audit entries in `auditLogs`.
 - [x] Pagination, date filters, timezone treatment (Asia/Colombo day boundaries, 92-day report limit)
-- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment and status adapters (`admin/src/features/orders/actions.ts`) are written but not wired up, because the endpoints don't exist yet. Reconciliation screen and correction adapter not started (needs KIR-1).
+- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment and status adapters (`admin/src/features/orders/actions.ts`) are written; the buttons stay disabled (`ORDER_ACTIONS_LIVE = false`) until Subasinghe's assignment and Uthkarsha's status endpoints exist. Reconciliation screen and correction adapter not started (needs KIR-1).
 
 **Completion checks**
 - [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
@@ -823,6 +823,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: reports and feedback ownership now use `OrderModel` (delivery time from `statusHistory`); added read-only `GET /admin/orders` and `GET /admin/orders/:id` with an API test; admin order screens show live orders by default. Order actions stay disabled until SUB/UTH write endpoints exist. Run the tests with `npm test` and a MongoDB (`MONGODB_TEST_URI`). |
 | 2026-12-15 | H.K.A. Uthkarsha | UTH-1 moved to Review: published shared order schemas, DTOs, and lifecycle transition matrix (`packages/shared`), added contract doc (`docs/orders/UTH-1-order-contract.md`), and verified with unit tests (`npx tsx src/test/order-contract.unit.test.ts`). |
 | 2026-12-07 | M. Sharupan | SHA-1 moved to In Progress: drafted report metrics, feedback contract (+ shared zod schemas), operations/reconciliation needs and dashboard wireframes in `docs/admin/` on `feature/SHA-1-admin-dashboard-design`. Awaiting review. |
 | 2026-12-11 | M. Sharupan | SHA-2 started on `feature/SHA-2-dashboard-shell`: report metrics + `GET /admin/reports/summary`, feedback API F1–F7 with audit log, admin Overview/Orders/Reports/Feedback pages (orders on fixtures). Also fixed the admin build (Turbopack root, `.js` imports in shared) and `validateQuery` under Express 5. |
