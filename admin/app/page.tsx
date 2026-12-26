@@ -21,8 +21,8 @@ export default function AdminRootRedirect() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <span className="w-8 h-8 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+      <div className="min-h-screen bg-surface flex items-center justify-center">
+        <span className="w-8 h-8 border-4 border-brand/20 border-t-brand rounded-full animate-spin" />
       </div>
     );
   }

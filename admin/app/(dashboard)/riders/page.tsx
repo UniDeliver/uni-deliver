@@ -106,7 +106,7 @@ export default function AdminRidersPage() {
 
       {query.error && <ErrorState error={query.error} onRetry={query.reload} what="riders" />}
       {actionError && (
-        <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+        <div role="alert" className="px-4 py-3 rounded-xl bg-danger-container text-on-danger-container text-label">
           {actionError}
         </div>
       )}
@@ -129,7 +129,7 @@ export default function AdminRidersPage() {
               { value: AccountStatus.SUSPENDED, label: 'Suspended' },
             ]}
           />
-          <span className="ml-auto text-xs text-slate-500">{riders.length} rider(s)</span>
+          <span className="ml-auto text-label text-outline">{riders.length} rider(s)</span>
         </div>
 
         {query.loading && !query.data ? (
@@ -141,9 +141,9 @@ export default function AdminRidersPage() {
             {riders.map(rider => {
               const isActive = rider.status === AccountStatus.ACTIVE;
               return (
-                <tr key={rider.id} className="hover:bg-slate-800/30">
-                  <Td className="font-semibold text-white">{rider.name || 'Unnamed Rider'}</Td>
-                  <Td className="font-mono">{rider.phone}</Td>
+                <tr key={rider.id} className="hover:bg-surface-low">
+                  <Td className="font-semibold text-ink">{rider.name || 'Unnamed Rider'}</Td>
+                  <Td className="tabular-nums">{rider.phone}</Td>
                   <Td>{rider.rider?.vehicleNo || '–'}</Td>
                   <Td>
                     <Badge tone={rider.rider?.isAvailable ? 'green' : 'slate'}>
@@ -173,11 +173,11 @@ export default function AdminRidersPage() {
         <Modal title="Pre-create Rider Partner" onClose={() => setShowCreate(false)}>
           <form onSubmit={handleCreateRider} className="space-y-3">
             {formError && (
-              <div className="px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+              <div className="px-3 py-2 rounded-lg bg-danger-container text-on-danger-container text-label">
                 {formError}
               </div>
             )}
-            <label className="block space-y-1 text-xs text-slate-300">
+            <label className="block space-y-1 text-label text-ink">
               <span>Full Name</span>
               <TextInput
                 required
@@ -187,7 +187,7 @@ export default function AdminRidersPage() {
                 className="w-full"
               />
             </label>
-            <label className="block space-y-1 text-xs text-slate-300">
+            <label className="block space-y-1 text-label text-ink">
               <span>Phone (E.164 format)</span>
               <TextInput
                 required
@@ -197,7 +197,7 @@ export default function AdminRidersPage() {
                 className="w-full"
               />
             </label>
-            <label className="block space-y-1 text-xs text-slate-300">
+            <label className="block space-y-1 text-label text-ink">
               <span>Vehicle Number</span>
               <TextInput
                 required
@@ -207,7 +207,7 @@ export default function AdminRidersPage() {
                 className="w-full"
               />
             </label>
-            <label className="block space-y-1 text-xs text-slate-300">
+            <label className="block space-y-1 text-label text-ink">
               <span>Initial Password (optional, min 8 chars)</span>
               <TextInput
                 type="password"
