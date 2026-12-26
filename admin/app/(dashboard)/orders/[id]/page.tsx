@@ -20,7 +20,7 @@ import {
 import { useAdminAuth } from '../../../../src/context/AdminAuthContext';
 import { useAdminQuery } from '../../../../src/hooks/useAdminQuery';
 import { AdminApiError } from '../../../../src/lib/api';
-import { OrderActionSpec, allowedOrderActions, runOrderAction } from '../../../../src/features/orders/actions';
+import { ORDER_ACTIONS_LIVE, OrderActionSpec, allowedOrderActions, runOrderAction } from '../../../../src/features/orders/actions';
 import { ordersSource } from '../../../../src/features/orders/source';
 import { formatDateTime, formatLkr, formatTime, humanize, minutesSince } from '../../../../src/lib/format';
 
@@ -71,6 +71,7 @@ export default function OrderDetailPage() {
   }
 
   const actions = allowedOrderActions(order.status, Boolean(order.riderId));
+  const actionsDisabled = ordersSource.isSample || !ORDER_ACTIONS_LIVE;
   const cancelled = order.status === OrderStatus.CANCELLED;
   const collected = order.payment.status === PaymentStatus.COLLECTED;
 
@@ -88,7 +89,7 @@ export default function OrderDetailPage() {
         <PaymentBadge status={order.paymentStatus} cancelled={cancelled} />
       </PageHeader>
 
-      {ordersSource.isSample && <SampleDataBanner owner="Uthkarsha's order API (GET /admin/orders/:id, UTH-3)" />}
+      {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
       {message && <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">{message}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -199,8 +200,8 @@ export default function OrderDetailPage() {
               <Button
                 key={a.id}
                 variant={a.danger ? 'danger' : 'secondary'}
-                disabled={ordersSource.isSample}
-                title={ordersSource.isSample ? `Needs ${a.owner}` : undefined}
+                disabled={actionsDisabled}
+                title={actionsDisabled ? `Needs ${a.owner}` : undefined}
                 onClick={() => {
                   setReason('');
                   setAction(a);
@@ -211,9 +212,11 @@ export default function OrderDetailPage() {
             ))}
           </div>
         )}
-        {ordersSource.isSample && actions.length > 0 && (
+        {actionsDisabled && actions.length > 0 && (
           <p className="text-xs text-slate-500">
-            Actions are disabled on sample data. They call the owners&apos; services (assignment: Subasinghe; status: Uthkarsha) once those exist.
+            {ordersSource.isSample
+              ? 'Actions are disabled on sample data.'
+              : 'Actions are disabled until the assignment (Subasinghe) and status (Uthkarsha) endpoints exist.'}
           </p>
         )}
       </Card>

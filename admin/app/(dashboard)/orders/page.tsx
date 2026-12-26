@@ -66,7 +66,7 @@ export default function OrdersPage() {
         {orders.stale && <StaleNotice />}
       </PageHeader>
 
-      {ordersSource.isSample && <SampleDataBanner owner="Uthkarsha's order API (GET /admin/orders, UTH-3)" />}
+      {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
 
       <Card>
         <div className="flex flex-wrap items-center gap-3">

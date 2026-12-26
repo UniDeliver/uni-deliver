@@ -57,10 +57,10 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function SampleDataBanner({ owner }: { owner: string }) {
+export function SampleDataBanner({ note }: { note?: string }) {
   return (
     <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-      Sample data. This page shows fixtures until {owner} is live; nothing here is a real order.
+      Sample data: nothing here is a real order.{note ? ` ${note}` : ''}
     </div>
   );
 }

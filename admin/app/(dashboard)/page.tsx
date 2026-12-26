@@ -137,7 +137,7 @@ export default function AdminOverviewPage() {
             </Link>
           }
         >
-          {ordersSource.isSample && <SampleDataBanner owner="Uthkarsha's order API (UTH-3)" />}
+          {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
           {live.error && <ErrorState error={live.error} onRetry={live.reload} what="live orders" />}
           {live.loading && !live.data ? (
             <SkeletonRows rows={3} />
