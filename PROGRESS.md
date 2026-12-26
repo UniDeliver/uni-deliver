@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-15 by H.K.A. Uthkarsha · **Branch:** `feature/UTH-1-order-contract` · **Latest commit:** `02ee6d0`
+> **Last updated:** 2026-12-26 by M. Sharupan · **Branch:** `feature/SHA-2-live-orders` · **Latest commit:** `6011d2c`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -823,6 +823,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: admin site restyled to the team's Stitch design (`02e7e5b`..`6011d2c`): shared tokens, font and icons, sidebar, login and all existing pages. Includes the DIL-2 shell and login, so it **needs Dilrukshi's review**. Stitch panels with no backend (map, AI dispatch, weather) were left out. Checked in a browser against the real API with a temporary MongoDB: sign-in, overview, order filters/search/detail, reports, ticket reply and resolve, rider creation, customer suspend. `npm test`: 30 passed. Open: `/restaurants` and `/settings` links have no pages yet (404); `next build` reports a known security vulnerability in Next.js 16.4.0, not yet investigated. |
 | 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: reports and feedback ownership now use `OrderModel` (delivery time from `statusHistory`); added read-only `GET /admin/orders` and `GET /admin/orders/:id` with an API test; admin order screens show live orders by default. Order actions stay disabled until SUB/UTH write endpoints exist. Run the tests with `npm test` and a MongoDB (`MONGODB_TEST_URI`). |
 | 2026-12-15 | H.K.A. Uthkarsha | UTH-1 moved to Review: published shared order schemas, DTOs, and lifecycle transition matrix (`packages/shared`), added contract doc (`docs/orders/UTH-1-order-contract.md`), and verified with unit tests (`npx tsx src/test/order-contract.unit.test.ts`). |
 | 2026-12-07 | M. Sharupan | SHA-1 moved to In Progress: drafted report metrics, feedback contract (+ shared zod schemas), operations/reconciliation needs and dashboard wireframes in `docs/admin/` on `feature/SHA-1-admin-dashboard-design`. Awaiting review. |
