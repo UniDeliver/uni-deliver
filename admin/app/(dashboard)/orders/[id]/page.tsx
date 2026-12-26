@@ -64,7 +64,7 @@ export default function OrderDetailPage() {
     return (
       <Card>
         <EmptyState>
-          Order not found. <Link href="/orders" className="text-orange-400 hover:underline">Back to orders</Link>
+          Order not found. <Link href="/orders" className="text-secondary hover:underline">Back to orders</Link>
         </EmptyState>
       </Card>
     );
@@ -80,7 +80,7 @@ export default function OrderDetailPage() {
       <PageHeader
         title={order.orderNo}
         subtitle={
-          <Link href="/orders" className="hover:text-white">
+          <Link href="/orders" className="font-semibold text-secondary hover:underline">
             ← Orders
           </Link>
         }
@@ -90,30 +90,30 @@ export default function OrderDetailPage() {
       </PageHeader>
 
       {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
-      {message && <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">{message}</div>}
+      {message && <div className="px-4 py-2.5 rounded-xl bg-warn-container/60 text-warn text-label">{message}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="space-y-6">
           <Card title="Items (snapshot at order time)">
-            <div className="space-y-1.5 text-xs">
+            <div className="space-y-1.5 text-label">
               {order.items.map((it, i) => (
-                <div key={i} className="flex justify-between text-slate-300">
+                <div key={i} className="flex justify-between text-ink">
                   <span>
                     {it.quantity} × {it.name}
                   </span>
                   <span className="tabular-nums">{formatLkr(it.subtotal)}</span>
                 </div>
               ))}
-              <div className="border-t border-slate-800 my-2" />
-              <div className="flex justify-between text-slate-400">
+              <div className="border-t border-line my-2" />
+              <div className="flex justify-between text-ink-soft">
                 <span>Items subtotal</span>
                 <span className="tabular-nums">{formatLkr(order.pricing.itemsSubtotal)}</span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-ink-soft">
                 <span>Delivery fee ({order.zoneName})</span>
                 <span className="tabular-nums">{formatLkr(order.pricing.deliveryFee)}</span>
               </div>
-              <div className="flex justify-between font-bold text-white">
+              <div className="flex justify-between font-bold text-ink">
                 <span>Total (COD)</span>
                 <span className="tabular-nums">{formatLkr(order.pricing.total)}</span>
               </div>
@@ -121,20 +121,20 @@ export default function OrderDetailPage() {
           </Card>
 
           <Card title="People and drop-off">
-            <dl className="grid grid-cols-[90px_1fr] gap-y-2 text-xs">
-              <dt className="text-slate-500">Customer</dt>
-              <dd className="text-slate-300">
+            <dl className="grid grid-cols-[90px_1fr] gap-y-2 text-label">
+              <dt className="text-outline">Customer</dt>
+              <dd className="text-ink">
                 {order.customerName} · {order.customerPhoneMasked}
               </dd>
-              <dt className="text-slate-500">Drop-off</dt>
-              <dd className="text-slate-300">
+              <dt className="text-outline">Drop-off</dt>
+              <dd className="text-ink">
                 {order.deliveryAddress.addressLine1}
-                {order.deliveryAddress.instructions && <span className="text-slate-400"> · &ldquo;{order.deliveryAddress.instructions}&rdquo;</span>}
+                {order.deliveryAddress.instructions && <span className="text-ink-soft"> · &ldquo;{order.deliveryAddress.instructions}&rdquo;</span>}
               </dd>
-              <dt className="text-slate-500">Outlet</dt>
-              <dd className="text-slate-300">{order.restaurantName}</dd>
-              <dt className="text-slate-500">Rider</dt>
-              <dd className="text-slate-300">
+              <dt className="text-outline">Outlet</dt>
+              <dd className="text-ink">{order.restaurantName}</dd>
+              <dt className="text-outline">Rider</dt>
+              <dd className="text-ink">
                 {order.riderName ? `${order.riderName} · ${order.riderPhoneMasked ?? ''}` : 'Unassigned'}
               </dd>
             </dl>
@@ -143,22 +143,22 @@ export default function OrderDetailPage() {
 
         <div className="space-y-6">
           <Card title="Timeline">
-            <ol className="space-y-2 text-xs">
+            <ol className="space-y-2 text-label">
               {order.statusHistory.map((h, i) => {
                 const isCurrent = i === order.statusHistory.length - 1 && !cancelled && order.status !== OrderStatus.DELIVERED;
                 return (
-                  <li key={i} className="flex gap-3 text-slate-300">
-                    <span className="tabular-nums text-slate-500 w-12">{formatTime(h.at)}</span>
+                  <li key={i} className="flex gap-3 text-ink">
+                    <span className="tabular-nums text-outline w-12">{formatTime(h.at)}</span>
                     <span>
-                      {humanize(h.status)} <span className="text-slate-500">({h.byRole})</span>
-                      {isCurrent && <span className="ml-2 text-amber-400">{minutesSince(h.at, now)} min</span>}
+                      {humanize(h.status)} <span className="text-outline">({h.byRole})</span>
+                      {isCurrent && <span className="ml-2 text-warn">{minutesSince(h.at, now)} min</span>}
                     </span>
                   </li>
                 );
               })}
             </ol>
             {order.cancellation && (
-              <p className="text-xs text-slate-400">
+              <p className="text-label text-ink-soft">
                 Cancelled by {order.cancellation.byRole}
                 {order.cancellation.reason && `: ${order.cancellation.reason}`}
               </p>
@@ -166,26 +166,26 @@ export default function OrderDetailPage() {
           </Card>
 
           <Card title="Payment (cash on delivery)">
-            <div className="text-xs text-slate-300 space-y-1">
+            <div className="text-label text-ink space-y-1">
               <div>Expected {formatLkr(order.payment.expected)}</div>
               {cancelled ? (
-                <div className="text-slate-500">No payment: order cancelled</div>
+                <div className="text-outline">No payment: order cancelled</div>
               ) : collected ? (
-                <div className="text-emerald-400">
+                <div className="text-secondary">
                   Collected {formatLkr(order.payment.amountCollected ?? 0)} at {formatDateTime(order.payment.collectedAt!)}
                 </div>
               ) : (
-                <div className="text-amber-400">Not collected yet</div>
+                <div className="text-warn">Not collected yet</div>
               )}
-              <p className="text-slate-500 pt-1">Corrections will appear here once Kirisshoban&apos;s payment service (KIR-3) is live.</p>
+              <p className="text-outline pt-1">Corrections will appear here once Kirisshoban&apos;s payment service (KIR-3) is live.</p>
             </div>
           </Card>
 
           <Card title="Feedback">
             {order.feedbackTicketNos.length ? (
-              <ul className="text-xs text-slate-300">{order.feedbackTicketNos.map(t => <li key={t}>{t}</li>)}</ul>
+              <ul className="text-label text-ink">{order.feedbackTicketNos.map(t => <li key={t}>{t}</li>)}</ul>
             ) : (
-              <p className="text-xs text-slate-500">None</p>
+              <p className="text-label text-outline">None</p>
             )}
           </Card>
         </div>
@@ -193,7 +193,7 @@ export default function OrderDetailPage() {
 
       <Card title="Actions">
         {actions.length === 0 ? (
-          <p className="text-xs text-slate-500">No admin actions are allowed for a {humanize(order.status).toLowerCase()} order.</p>
+          <p className="text-label text-outline">No admin actions are allowed for a {humanize(order.status).toLowerCase()} order.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {actions.map(a => (
@@ -213,7 +213,7 @@ export default function OrderDetailPage() {
           </div>
         )}
         {actionsDisabled && actions.length > 0 && (
-          <p className="text-xs text-slate-500">
+          <p className="text-label text-outline">
             {ordersSource.isSample
               ? 'Actions are disabled on sample data.'
               : 'Actions are disabled until the assignment (Subasinghe) and status (Uthkarsha) endpoints exist.'}
@@ -224,7 +224,7 @@ export default function OrderDetailPage() {
       {action && (
         <Modal title={`${action.label} · ${order.orderNo}?`} onClose={() => setAction(null)}>
           {action.reasonRequired && (
-            <label className="block space-y-1 text-xs text-slate-400">
+            <label className="block space-y-1 text-label text-ink-soft">
               Reason (required)
               <TextArea rows={3} value={reason} onChange={e => setReason(e.target.value)} />
             </label>
