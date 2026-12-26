@@ -6,6 +6,8 @@ import { usersRoutes, adminUsersRoutes } from './modules/users/users.routes';
 import { feedbackRoutes, adminFeedbackRoutes } from './modules/feedback/feedback.routes';
 import { adminReportsRoutes } from './modules/reports/reports.routes';
 import { errorHandler } from './middleware/errorHandler';
+import restaurantRoutes from './modules/restaurants/restaurant.routes';
+import settingsRoutes from './modules/settings/settings.routes';
 
 const app = express();
 
@@ -40,6 +42,8 @@ app.use('/api/v1/feedback', feedbackRoutes);
 app.use('/api/v1/admin/feedback', adminFeedbackRoutes);
 app.use('/api/v1/admin/reports', adminReportsRoutes);
 app.use('/api/v1/admin', adminUsersRoutes);
+app.use('/api/v1/restaurants', restaurantRoutes);
+app.use('/api/v1/admin/settings', settingsRoutes);
 
 // Catch-all 404 for undefined routes
 app.use((_req, res) => {
