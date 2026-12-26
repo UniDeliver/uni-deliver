@@ -11,10 +11,6 @@ jobs:
     name: Backend Typecheck & Tests
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: ./backend
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,11 +20,18 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install shared dependencies
+        working-directory: ./packages/shared
+        run: npm install
+
       - name: Install backend dependencies
+        working-directory: ./backend
         run: npm ci
 
       - name: Run TypeScript type check
+        working-directory: ./backend
         run: npx tsc --noEmit
 
       - name: Run unit tests
+        working-directory: ./backend
         run: npm test
