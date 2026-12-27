@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-26 by M. Sharupan · **Branch:** `feature/SHA-2-live-orders` · **Latest commit:** `6011d2c`
+> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-2-order-actions-reconciliation` · **Latest commit:** `73bb1f3`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -703,7 +703,7 @@ Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 - [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. Reports and the admin order views read Uthkarsha's `OrderModel` (UTH-2); delivery time comes from `statusHistory` (`backend/src/modules/reports/order-record.ts`).
 - [x] Feedback model and submission/admin handling contract with ownership checks. API F1–F7 is under `backend/src/modules/feedback/`, with audit entries in `auditLogs`.
 - [x] Pagination, date filters, timezone treatment (Asia/Colombo day boundaries, 92-day report limit)
-- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment and status adapters (`admin/src/features/orders/actions.ts`) are written; the buttons stay disabled (`ORDER_ACTIONS_LIVE = false`) until Subasinghe's assignment and Uthkarsha's status endpoints exist. Reconciliation screen and correction adapter not started (needs KIR-1).
+- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment (with rider picker) and status adapters (`admin/src/features/orders/`) are written; the buttons stay disabled (`ORDER_ACTIONS_LIVE = false`) until Subasinghe's assignment and rider-list endpoints and Uthkarsha's status endpoint exist. The reconciliation screen and correction form (`admin/src/features/reconciliation/`) are built on labelled sample data until Kirisshoban's payment API exists (`NEXT_PUBLIC_PAYMENTS_SOURCE=api` switches to it).
 
 **Completion checks**
 - [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
@@ -823,6 +823,8 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-27 | M. Sharupan | SHA-2 on `feature/SHA-2-order-actions-reconciliation`: Assign/Reassign now choose a rider; Unassign removed (not allowed by `ORDER_TRANSITIONS`); new `/reconciliation` screen and correction form on **sample data**, with proposed payment types and tested reconciliation rules in `packages/shared`. Order buttons are still off. Adds a sidebar link, so it **needs Dilrukshi's review**. Needs agreement: rider list and `expectedRiderId` (Subasinghe), status request body (Uthkarsha), payment fields and state rules (Kirisshoban). `npm test`: 37 passed. |
+| 2026-12-27 | M. Sharupan | PR #15 (`feature/SHA-2-live-orders`: live orders and Stitch admin design) approved and merged into `develop`. |
 | 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: admin site restyled to the team's Stitch design (`02e7e5b`..`6011d2c`): shared tokens, font and icons, sidebar, login and all existing pages. Includes the DIL-2 shell and login, so it **needs Dilrukshi's review**. Stitch panels with no backend (map, AI dispatch, weather) were left out. Checked in a browser against the real API with a temporary MongoDB: sign-in, overview, order filters/search/detail, reports, ticket reply and resolve, rider creation, customer suspend. `npm test`: 30 passed. Open: `/restaurants` and `/settings` links have no pages yet (404); `next build` reports a known security vulnerability in Next.js 16.4.0, not yet investigated. |
 | 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: reports and feedback ownership now use `OrderModel` (delivery time from `statusHistory`); added read-only `GET /admin/orders` and `GET /admin/orders/:id` with an API test; admin order screens show live orders by default. Order actions stay disabled until SUB/UTH write endpoints exist. Run the tests with `npm test` and a MongoDB (`MONGODB_TEST_URI`). |
 | 2026-12-15 | H.K.A. Uthkarsha | UTH-1 moved to Review: published shared order schemas, DTOs, and lifecycle transition matrix (`packages/shared`), added contract doc (`docs/orders/UTH-1-order-contract.md`), and verified with unit tests (`npx tsx src/test/order-contract.unit.test.ts`). |
