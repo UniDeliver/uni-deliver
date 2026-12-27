@@ -7,6 +7,7 @@ const testFiles = [
   'src/test/report-metrics.unit.test.ts',
   'src/test/report-order-record.unit.test.ts',
   'src/test/reconciliation.unit.test.ts',
+  'src/test/report-csv.unit.test.ts',
   'src/test/rider-order-summary.unit.test.ts',
   'src/test/order-contract.unit.test.ts',
   'src/test/order-adapters.unit.test.ts',

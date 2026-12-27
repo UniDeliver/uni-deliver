@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import mongoose from 'mongoose';
 import { AccountStatus, OrderStatus, PaymentStatus, Role } from '@unideliver/shared';
+import { AuditLogModel } from '../models/audit-log.model';
 import { OrderModel } from '../models/order.model';
 import { IUser } from '../models/user.model';
 import { ApiHarness } from './api-harness';
@@ -152,4 +153,33 @@ test('invalid ranges are rejected with 422', async () => {
     assert.equal((await summary(admin, from!, to)).status, 422, `${from}..${to}`);
   }
   assert.equal((await api.call(admin, 'GET', '/admin/reports/summary')).status, 422);
+});
+
+test('CSV export matches the report, is admin only and is audited', async () => {
+  await seedWorkedExample();
+  const path = (table: string, from = '2026-12-06') => `/admin/reports/export?from=${from}&to=2026-12-07&table=${table}`;
+  assert.equal((await api.call(null, 'GET', path('daily'))).status, 401);
+  assert.equal((await api.call(customer, 'GET', path('daily'))).status, 403);
+  assert.equal((await api.call(admin, 'GET', path('customers'))).status, 422);
+  assert.equal((await api.call(admin, 'GET', path('daily', '2026-12-08'))).status, 422);
+  assert.equal(await AuditLogModel.countDocuments(), 0);
+
+  const daily = await api.call(admin, 'GET', path('daily'));
+  assert.equal(daily.status, 200);
+  assert.match(daily.headers.get('content-type')!, /^text\/csv/);
+  assert.equal(daily.headers.get('content-disposition'), 'attachment; filename="uni-deliver-daily-2026-12-06-to-2026-12-07.csv"');
+  const lines = (daily.body as string).trim().split('\r\n');
+  assert.equal(lines[1], '2026-12-07,4,3,1,2400,350,2750,0,35,100');
+  assert.equal(lines[2], '2026-12-06,1,0,0,0,0,0,0,,');
+  assert.equal(lines[3], 'Total,5,3,1,2400,350,2750,0,35,100');
+
+  const riders = (await api.call(admin, 'GET', path('riders'))).body as string;
+  assert.ok(riders.includes('Kasun,2,') && riders.includes('Nimal,1,'));
+  for (const text of [daily.body, riders]) assert.ok(!text.includes(customer.name) && !text.includes(customer.phone));
+
+  const audit = await AuditLogModel.find().sort({ _id: 1 }).lean();
+  assert.deepEqual(audit.map(a => [a.action, a.entityId, String(a.actorId)]), [
+    ['report.export', 'daily:2026-12-06:2026-12-07', String(admin._id)],
+    ['report.export', 'riders:2026-12-06:2026-12-07', String(admin._id)],
+  ]);
 });
