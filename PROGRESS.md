@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-2-order-actions-reconciliation` · **Latest commit:** `73bb1f3`
+> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-feedback-api-tests` · **Latest commit:** `784a371`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -56,7 +56,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
-| M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | ⬜ SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
+| M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
 > 🟨 on a later-phase package (for example SAR-3, DIL-3, KIR-4) means some groundwork was laid early as part of the auth work. It does **not** mean the package has started properly. See the ticked items under each package.
 
@@ -711,16 +711,18 @@ Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 - [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
 - [ ] Feedback backend scaffold has ownership rules and a stable contract for Uthkarsha. Implemented and tested (`npx tsx src/test/feedback-rules.unit.test.ts`, plus an API smoke test against an in-memory MongoDB). Needs Dilrukshi's review and Uthkarsha's agreement.
 
-#### SHA-3 Operations dashboard, reports and feedback handling · Weeks 9-10 · 25 units · ⬜ Backlog
+#### SHA-3 Operations dashboard, reports and feedback handling · Weeks 9-10 · 25 units · 🟨 In Progress
+
+Started before its prerequisites with the parts that need no other owner: `feature/SHA-3-report-feedback-api-tests`.
 
 Prerequisites: SHA-2; SAR-2; UTH-3; SUB-2; KIR-2
 
 **Work steps**
 - [ ] Live order monitoring, preparing/acceptance controls, rider assignment UI, daily summaries, delivery-performance reports
 - [ ] Invoke agreed order/delivery services and authorize every action
-- [ ] Feedback API, admin queue, responses/status changes, audit entries
+- [x] Feedback API, admin queue, responses/status changes, audit entries (built in SHA-2, tested in `backend/src/test/feedback.api.test.ts`)
 - [ ] Metrics from authoritative records with pagination and date boundaries
-- [ ] Tests: seeded totals, empty periods, access rules; never count all collected food cash as platform revenue
+- [x] Tests: seeded totals, empty periods, access rules; never count all collected food cash as platform revenue (`backend/src/test/reports.api.test.ts`)
 
 **Completion checks**
 - [ ] Admin can monitor orders and invoke only allowed operational actions
@@ -825,6 +827,8 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
+| 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |
 | 2026-12-27 | M. Sharupan | SHA-2 on `feature/SHA-2-order-actions-reconciliation`: Assign/Reassign now choose a rider; Unassign removed (not allowed by `ORDER_TRANSITIONS`); new `/reconciliation` screen and correction form on **sample data**, with proposed payment types and tested reconciliation rules in `packages/shared`. Order buttons are still off. Adds a sidebar link, so it **needs Dilrukshi's review**. Needs agreement: rider list and `expectedRiderId` (Subasinghe), status request body (Uthkarsha), payment fields and state rules (Kirisshoban). `npm test`: 37 passed. |
 | 2026-12-27 | M. Sharupan | PR #15 (`feature/SHA-2-live-orders`: live orders and Stitch admin design) approved and merged into `develop`. |
 | 2026-12-26 | M. Sharupan | SHA-2 on `feature/SHA-2-live-orders`: admin site restyled to the team's Stitch design (`02e7e5b`..`6011d2c`): shared tokens, font and icons, sidebar, login and all existing pages. Includes the DIL-2 shell and login, so it **needs Dilrukshi's review**. Stitch panels with no backend (map, AI dispatch, weather) were left out. Checked in a browser against the real API with a temporary MongoDB: sign-in, overview, order filters/search/detail, reports, ticket reply and resolve, rider creation, customer suspend. `npm test`: 30 passed. Open: `/restaurants` and `/settings` links have no pages yet (404); `next build` reports a known security vulnerability in Next.js 16.4.0, not yet investigated. |
