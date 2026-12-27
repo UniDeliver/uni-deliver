@@ -86,6 +86,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 const navItems: { label: string; href: string; icon: IconName }[] = [
   { label: 'Overview', href: '/', icon: 'dashboard' },
   { label: 'Orders', href: '/orders', icon: 'orders' },
+  { label: 'Reconciliation', href: '/reconciliation', icon: 'cash' },
   { label: 'Restaurants', href: '/restaurants', icon: 'store' },
   { label: 'Riders', href: '/riders', icon: 'bike' },
   { label: 'Customers', href: '/customers', icon: 'users' },

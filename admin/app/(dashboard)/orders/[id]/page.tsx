@@ -9,54 +9,27 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  Modal,
   OrderStatusBadge,
   PageHeader,
   PaymentBadge,
   SampleDataBanner,
   SkeletonRows,
-  TextArea,
 } from '../../../../src/components/ui';
-import { useAdminAuth } from '../../../../src/context/AdminAuthContext';
 import { useAdminQuery } from '../../../../src/hooks/useAdminQuery';
-import { AdminApiError } from '../../../../src/lib/api';
-import { ORDER_ACTIONS_LIVE, OrderActionSpec, allowedOrderActions, runOrderAction } from '../../../../src/features/orders/actions';
+import { ORDER_ACTIONS_LIVE, OrderActionSpec, allowedOrderActions } from '../../../../src/features/orders/actions';
+import { OrderActionDialog } from '../../../../src/features/orders/OrderActionDialog';
 import { ordersSource } from '../../../../src/features/orders/source';
 import { formatDateTime, formatLkr, formatTime, humanize, minutesSince } from '../../../../src/lib/format';
 
 /** Order detail (wireframe §3): snapshot items, timeline, separate delivery and payment state. */
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { token } = useAdminAuth();
   const detail = useAdminQuery(`order:${id}`, t => ordersSource.get(t, id));
   const [action, setAction] = useState<OrderActionSpec | null>(null);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const order = detail.data?.order;
   const now = detail.data?.now ?? 0;
-
-  async function confirmAction() {
-    if (!order || !action) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      await runOrderAction(token, action.id, { orderId: order.id, expectedStatus: order.status, reason: reason.trim() || undefined });
-      setAction(null);
-      detail.reload();
-    } catch (err) {
-      if (err instanceof AdminApiError && err.status === 409) {
-        setMessage('This order changed. The latest state has been loaded.');
-        setAction(null);
-        detail.reload();
-      } else {
-        setMessage(err instanceof Error ? err.message : 'Action failed');
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (detail.loading && !detail.data) return <SkeletonRows rows={8} />;
   if (detail.error && !detail.data) return <ErrorState error={detail.error} onRetry={detail.reload} what="this order" />;
@@ -202,10 +175,7 @@ export default function OrderDetailPage() {
                 variant={a.danger ? 'danger' : 'secondary'}
                 disabled={actionsDisabled}
                 title={actionsDisabled ? `Needs ${a.owner}` : undefined}
-                onClick={() => {
-                  setReason('');
-                  setAction(a);
-                }}
+                onClick={() => setAction(a)}
               >
                 {a.label}
               </Button>
@@ -222,24 +192,22 @@ export default function OrderDetailPage() {
       </Card>
 
       {action && (
-        <Modal title={`${action.label} · ${order.orderNo}?`} onClose={() => setAction(null)}>
-          {action.reasonRequired && (
-            <label className="block space-y-1 text-label text-ink-soft">
-              Reason (required)
-              <TextArea rows={3} value={reason} onChange={e => setReason(e.target.value)} />
-            </label>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button onClick={() => setAction(null)}>Back</Button>
-            <Button
-              variant={action.danger ? 'danger' : 'primary'}
-              disabled={busy || (action.reasonRequired && reason.trim().length < 3)}
-              onClick={confirmAction}
-            >
-              {busy ? 'Working…' : action.label}
-            </Button>
-          </div>
-        </Modal>
+        <OrderActionDialog
+          key={action.id}
+          action={action}
+          order={order}
+          onClose={() => setAction(null)}
+          onDone={() => {
+            setAction(null);
+            setMessage(null);
+            detail.reload();
+          }}
+          onConflict={() => {
+            setAction(null);
+            setMessage('This order changed. The latest state has been loaded.');
+            detail.reload();
+          }}
+        />
       )}
     </div>
   );
