@@ -7,6 +7,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  FilterPills,
   OrderStatusBadge,
   PageHeader,
   Pagination,
@@ -66,7 +67,20 @@ export default function OrdersPage() {
         {orders.stale && <StaleNotice />}
       </PageHeader>
 
-      {ordersSource.isSample && <SampleDataBanner owner="Uthkarsha's order API (GET /admin/orders, UTH-3)" />}
+      {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
+
+      <FilterPills
+        label="Order status"
+        value={group}
+        onChange={reset(setGroup)}
+        options={[
+          { value: 'all', label: 'All' },
+          { value: 'active', label: 'In progress' },
+          { value: 'pending', label: 'Waiting for rider' },
+          { value: 'delivered', label: 'Delivered' },
+          { value: 'cancelled', label: 'Cancelled' },
+        ]}
+      />
 
       <Card>
         <div className="flex flex-wrap items-center gap-3">
@@ -76,18 +90,6 @@ export default function OrdersPage() {
             onChange={e => reset(setQ)(e.target.value)}
             className="w-64"
             aria-label="Search orders"
-          />
-          <Select
-            label="Status"
-            value={group}
-            onChange={reset(setGroup)}
-            options={[
-              { value: 'all', label: 'All' },
-              { value: 'active', label: 'In progress' },
-              { value: 'pending', label: 'Waiting for rider' },
-              { value: 'delivered', label: 'Delivered' },
-              { value: 'cancelled', label: 'Cancelled' },
-            ]}
           />
           <Select
             label="Payment"
@@ -119,27 +121,31 @@ export default function OrdersPage() {
           <EmptyState>No orders match these filters</EmptyState>
         ) : orders.data ? (
           <>
-            <Table head={['Order', 'Placed', 'Outlet', 'Zone', 'Customer', 'Status', 'Payment', 'Total', 'Rider', 'In status']}>
+            <Table head={['Order', 'Outlet and zone', 'Customer', 'Status', 'Payment', 'Total', 'Rider', 'In status']} right={[5]}>
               {orders.data.items.map(o => {
                 const mins = minutesSince(o.statusSince, orders.data!.now);
                 const level = stuckLevel(o.status, mins, Boolean(o.riderId));
                 return (
-                  <tr key={o.id} className="hover:bg-slate-800/30 cursor-pointer" onClick={() => router.push(`/orders/${o.id}`)}>
-                    <Td className="font-bold text-slate-100">{o.orderNo}</Td>
-                    <Td>{formatDateTime(o.placedAt)}</Td>
-                    <Td>{o.restaurantName}</Td>
-                    <Td>{o.zoneName}</Td>
+                  <tr key={o.id} className="hover:bg-surface-low cursor-pointer" onClick={() => router.push(`/orders/${o.id}`)}>
+                    <Td>
+                      <div className="font-bold text-brand">{o.orderNo}</div>
+                      <div className="text-xs text-ink-soft mt-0.5">{formatDateTime(o.placedAt)}</div>
+                    </Td>
+                    <Td>
+                      <div>{o.restaurantName}</div>
+                      <div className="text-xs text-ink-soft mt-0.5">{o.zoneName}</div>
+                    </Td>
                     <Td>{o.customerName}</Td>
                     <Td>
                       <OrderStatusBadge status={o.status} />
-                      {o.cancelledByRole && <span className="ml-1 text-slate-500">({o.cancelledByRole})</span>}
+                      {o.cancelledByRole && <div className="text-xs text-outline mt-1">by {o.cancelledByRole}</div>}
                     </Td>
                     <Td>
                       <PaymentBadge status={o.paymentStatus} cancelled={o.status === OrderStatus.CANCELLED} />
                     </Td>
                     <Td className="tabular-nums text-right">{formatLkr(o.total)}</Td>
-                    <Td>{o.riderName ?? <span className="text-slate-500">Unassigned</span>}</Td>
-                    <Td className={level === 'alert' ? 'text-red-400' : level === 'warn' ? 'text-amber-400' : 'text-slate-500'}>
+                    <Td>{o.riderName ?? <span className="text-outline">Unassigned</span>}</Td>
+                    <Td className={level === 'alert' ? 'text-danger' : level === 'warn' ? 'text-warn' : 'text-outline'}>
                       {o.status === OrderStatus.DELIVERED || o.status === OrderStatus.CANCELLED ? '–' : `${mins} min`}
                       {level !== 'ok' && ' ⚠'}
                     </Td>

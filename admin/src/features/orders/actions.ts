@@ -9,6 +9,13 @@ import { adminApiClient } from '../../lib/api';
  * stale screen gets a 409 instead of overwriting a newer change.
  */
 
+/**
+ * The write endpoints these adapters call (PATCH /admin/orders/:id/assign and /status) do not
+ * exist yet: assignment is Subasinghe's (SUB) and status changes are Uthkarsha's (UTH). Set this
+ * to true once both are merged.
+ */
+export const ORDER_ACTIONS_LIVE = false;
+
 export type OrderActionId = 'assign' | 'reassign' | 'unassign' | 'mark_preparing' | 'cancel' | 'advance';
 
 export interface OrderActionSpec {

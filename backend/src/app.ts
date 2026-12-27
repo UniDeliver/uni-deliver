@@ -4,6 +4,7 @@ import { env } from './config/env';
 import authRoutes from './modules/auth/auth.routes';
 import { usersRoutes, adminUsersRoutes } from './modules/users/users.routes';
 import { feedbackRoutes, adminFeedbackRoutes } from './modules/feedback/feedback.routes';
+import { adminOrdersRoutes } from './modules/admin-orders/admin-orders.routes';
 import { adminReportsRoutes } from './modules/reports/reports.routes';
 import { orderRoutes } from './modules/orders/orders.routes';
 import { errorHandler } from './middleware/errorHandler';
@@ -40,6 +41,7 @@ app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/feedback', feedbackRoutes);
 app.use('/api/v1/admin/feedback', adminFeedbackRoutes);
 app.use('/api/v1/admin/reports', adminReportsRoutes);
+app.use('/api/v1/admin/orders', adminOrdersRoutes);
 app.use('/api/v1/admin', adminUsersRoutes);
 app.use('/api/v1/orders', orderRoutes);
 

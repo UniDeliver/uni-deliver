@@ -82,8 +82,8 @@ export default function FeedbackQueuePage() {
           <>
             <Table head={['Ticket', 'Priority', 'Kind', 'Topic', 'Customer', 'Order', 'Status', 'Age']}>
               {queue.data.data.map(f => (
-                <tr key={f.id} className="hover:bg-slate-800/30 cursor-pointer" onClick={() => router.push(`/feedback/${f.id}`)}>
-                  <Td className="font-bold text-slate-100">{f.ticketNo}</Td>
+                <tr key={f.id} className="hover:bg-surface-low cursor-pointer" onClick={() => router.push(`/feedback/${f.id}`)}>
+                  <Td className="font-bold text-ink">{f.ticketNo}</Td>
                   <Td>{f.priority && <Badge tone={PRIORITY_TONE[f.priority]}>{f.priority}</Badge>}</Td>
                   <Td>{f.kind}</Td>
                   <Td>{f.kind === 'feedback' && f.rating ? '★'.repeat(f.rating) + '☆'.repeat(5 - f.rating) : humanize(f.topic)}</Td>
