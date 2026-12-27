@@ -65,5 +65,6 @@ MenuItemSchema.index({
 
 export const MenuItemModel = mongoose.model<IMenuItem>(
   'MenuItem',
-  MenuItemSchema
+  MenuItemSchema,
+  'menuItems'
 );
