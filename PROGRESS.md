@@ -138,6 +138,8 @@ These are not finished work. Each one names an owner. Move items to the relevant
 | 8 | Rate limiting is in memory: it resets on restart and won't work across multiple server instances. | Uthkarsha (UTH-6) | Low |
 | 9 | ~~Admin dashboard KPIs are hard-coded.~~ Fixed in SHA-2: KPIs come from `GET /admin/reports/summary` and orders from `GET /admin/orders`. | Sharupan (SHA-2) | Done |
 | 10 | Order, catalogue, delivery-zone, settings, feedback and audit-log models from `architecture.md` §8 do not exist in code yet. | Uthkarsha, Dilrukshi, Sharupan | Expected, P2/P3 |
+| 11 | ~~Admin site used Next.js 16.4.0, which has 2 critical remote-code-execution vulnerabilities.~~ Upgraded to 16.4.6 on `feature/SHA-2-nextjs-security`. Run `npm install` in `admin/` after pulling. | Sharupan (SHA-2) | Done |
+| 12 | `npm audit` (2026-12-27) still reports vulnerable packages: `backend/` 17 (4 critical, including `mongoose`/`mongodb`), `mobile/` 22 (1 critical), `admin/` 9, mostly development tools (1 critical). Backend fixes are available without a major upgrade; some mobile ones need an Expo upgrade. | Each app's owner | High (before release) |
 
 ---
 
