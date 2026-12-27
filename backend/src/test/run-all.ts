@@ -12,6 +12,8 @@ const testFiles = [
   'src/test/order-adapters.unit.test.ts',
   'src/test/orders.api.test.ts',
   'src/test/admin-orders.api.test.ts',
+  'src/test/reports.api.test.ts',
+  'src/test/feedback.api.test.ts',
 ];
 
 const tsxBin = path.resolve(process.cwd(), 'node_modules/.bin/tsx');
