@@ -104,6 +104,21 @@ export interface AdminOrderDetailDto extends AdminOrderRowDto {
   feedbackTicketNos: string[];
 }
 
+/**
+ * One choice in the admin rider picker: GET /admin/riders?available=true (owner: Subasinghe).
+ * PROPOSED: the endpoint does not exist yet and is not in the SUB-1 contract.
+ */
+export interface AdminAvailableRiderDto {
+  id: string;
+  name: string;
+  /** Orders the rider is currently carrying or has accepted. */
+  activeDeliveries: number;
+}
+
+/** Length limits for the reason an admin gives (same maximum as an order status note). */
+export const ADMIN_REASON_MIN = 3;
+export const ADMIN_REASON_MAX = 240;
+
 /** Stuck-order thresholds in minutes (SHA-1 operations §1.1; proposals until settings exist). */
 export const STUCK_ORDER_THRESHOLDS: Partial<Record<OrderStatus, { warn: number; alert: number }>> = {
   [OrderStatus.PENDING]: { warn: 5, alert: 10 },
