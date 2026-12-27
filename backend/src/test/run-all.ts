@@ -5,10 +5,15 @@ const testFiles = [
   'src/test/auth.unit.test.ts',
   'src/test/feedback-rules.unit.test.ts',
   'src/test/report-metrics.unit.test.ts',
+  'src/test/report-order-record.unit.test.ts',
+  'src/test/reconciliation.unit.test.ts',
   'src/test/rider-order-summary.unit.test.ts',
   'src/test/order-contract.unit.test.ts',
   'src/test/order-adapters.unit.test.ts',
   'src/test/orders.api.test.ts',
+  'src/test/admin-orders.api.test.ts',
+  'src/test/reports.api.test.ts',
+  'src/test/feedback.api.test.ts',
 ];
 
 const tsxBin = path.resolve(process.cwd(), 'node_modules/.bin/tsx');

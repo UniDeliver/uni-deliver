@@ -67,13 +67,17 @@ A `409` shows "This order changed. Refresh to see the latest state." and reloads
 | Action (button) | Shown when | Endpoint (owner) | Body | Audit action |
 | --- | --- | --- | --- | --- |
 | Assign rider | `pending`, no rider | `PATCH /admin/orders/:id/assign` (Subasinghe) | `{ riderId, expectedStatus: 'pending' }` | `order.assign` |
-| Reassign rider | `accepted`, `preparing` | `PATCH /admin/orders/:id/assign` (Subasinghe) | `{ riderId, expectedStatus, reason }` | `order.reassign` |
-| Unassign | `accepted` | `PATCH /admin/orders/:id/status` (Uthkarsha) | `{ to: 'pending', expectedStatus: 'accepted', reason }` | `order.status.update` |
+| Reassign rider | `accepted`, `preparing` | `PATCH /admin/orders/:id/assign` (Subasinghe) | `{ riderId, expectedStatus, expectedRiderId, reason }` | `order.reassign` |
 | Mark preparing | `accepted` | `PATCH /admin/orders/:id/status` | `{ to: 'preparing', expectedStatus }` | `order.status.update` |
 | Cancel order | `pending`, `accepted`, `preparing` | `PATCH /admin/orders/:id/status` | `{ to: 'cancelled', expectedStatus, reason }` | `order.status.update` |
 | Advance status (override) | `preparing` → `picked_up` → `out_for_delivery` | `PATCH /admin/orders/:id/status` | `{ to, expectedStatus, reason }` | `order.status.update` |
 
-- **Reason is required** for reassign, unassign, cancel and any override.
+- **Reason is required** for reassign, cancel and any override (3–240 characters).
+- `expectedRiderId` is the rider shown when the admin pressed Reassign. The name is **proposed**; to be agreed with Subasinghe.
+- **No Unassign button.** `ORDER_TRANSITIONS` (`packages/shared`) does not allow `accepted → pending`, although
+  `architecture.md` §9 lists it. Admins use Reassign. Uthkarsha to confirm which one is right.
+- **Open with Uthkarsha:** the status body above uses `to`/`reason`, but the shared status schema uses `status`/`note` and
+  has no `expectedStatus`. One shape must be agreed before the buttons are turned on.
 - Cancel and override need a confirmation dialog that names the order number.
 - The rider picker lists only **active** riders who are online, with their current number of active deliveries.
   Data comes from Subasinghe's `GET /admin/riders?available=true`.
@@ -101,7 +105,13 @@ Filters: state, rider. Summary bar shows **per rider**: deliveries, expected cas
 what an admin uses at the end of the day to collect cash from riders.
 
 Read contract needed from Kirisshoban: `GET /admin/payments?from=&to=&riderId=&state=` returning, per order,
-`{ orderId, expected, collected, corrections: [{ id, amount, reason, byUserId, at }], netCollected, state }`.
+`{ orderId, orderNo, riderId, riderName, deliveredAt, expected, collected, corrections: [{ id, amount, reason, byUserId, at }], netCollected, state }`
+(`AdminPaymentRowDto` in `packages/shared/src/schemas/payment.schema.ts`). `orderNo`, rider and `deliveredAt` were added
+because the table shows them. `collected` is `null` until the rider records a collection.
+
+State rules used by the screen (`packages/shared/src/reporting/reconciliation.ts`, to be confirmed in KIR-1): net 0 is
+`UNPAID` (including a fully reversed collection), any other wrong net is `MISMATCH` even after a correction, and a
+correct net is `CORRECTED` when there are corrections, otherwise `OK`.
 
 ### 3.2 Correction dialog
 
@@ -128,6 +138,7 @@ payment records itself.
 
 Rules the UI relies on (to be confirmed in KIR-1):
 - The original collection is **never edited or deleted**; corrections are new records.
+- Only an order with a recorded collection can be corrected, and the net can never go below zero.
 - Every correction writes `auditLogs` (`action: 'payment.correction'`, before/after net amounts).
 - Reports use the net amount (see `SHA-1-report-metrics.md` §5).
 - The dialog shows the resulting net and difference before the admin confirms.
@@ -144,7 +155,7 @@ redesign.
 | --- | --- | --- |
 | View dashboard, orders, reports | ✓ | |
 | Assign rider | ✓ | |
-| Reassign / unassign / cancel / override status | ✓ | ✓ |
+| Reassign / cancel / override status | ✓ | ✓ |
 | View reconciliation | ✓ | |
 | Create payment correction | ✓ | ✓ |
 | View and respond to feedback | ✓ | |

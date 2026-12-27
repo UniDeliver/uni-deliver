@@ -47,28 +47,31 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <PageHeader title="Reports" subtitle="Calendar days in Asia/Colombo. Food value is owed to outlets and is not counted as income.">
         {report.stale && <StaleNotice />}
+      </PageHeader>
+
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => preset(1)}>Today</Button>
         <Button onClick={() => preset(7)}>Last 7 days</Button>
         <Button onClick={() => preset(30)}>Last 30 days</Button>
-        <label className="flex items-center gap-1.5 text-xs text-slate-400">
+        <label className="flex items-center gap-1.5 text-label text-ink-soft">
           From
           <TextInput type="date" value={from} max={to} onChange={e => setFrom(e.target.value)} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-slate-400">
+        <label className="flex items-center gap-1.5 text-label text-ink-soft">
           To
           <TextInput type="date" value={to} min={from} max={today} onChange={e => setTo(e.target.value)} />
         </label>
-      </PageHeader>
+      </div>
 
       {!valid.success && (
-        <div role="alert" className="px-4 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+        <div role="alert" className="px-4 py-2.5 rounded-xl bg-danger-container text-on-danger-container text-label">
           {valid.error.issues[0]?.message ?? 'Invalid range'} (up to {REPORT_MAX_RANGE_DAYS} days)
         </div>
       )}
       {report.error && <ErrorState error={report.error} onRetry={report.reload} what="the report" />}
 
       {valid.success && (
-        <p className="text-xs text-slate-500">
+        <p className="text-label text-outline">
           {formatLocalDate(from)} – {formatLocalDate(to)} · {localRangeDays(from, to)} day(s)
           {report.data && ` · generated ${formatDateTime(report.data.generatedAt)}`}
         </p>
@@ -79,29 +82,29 @@ export default function ReportsPage() {
           Array.from({ length: 8 }, (_, i) => <KpiSkeleton key={i} />)
         ) : (
           <>
-            <Kpi label="Orders placed" value={s.volume.placed} hint={`${s.volume.cancelled} cancelled (${formatPercent(s.volume.cancellationRate)})`} />
-            <Kpi label="Delivered" value={s.volume.delivered} hint={`${s.performance.reassignments} reassignment(s)`} />
-            <Kpi label="Food value" value={formatLkr(s.money.grossFoodValue)} hint="owed to outlets" />
-            <Kpi label="Delivery fees" value={formatLkr(s.money.deliveryFees)} hint={`riders ${formatLkr(s.money.riderShare)} · platform ${formatLkr(s.money.platformFeeIncome)}`} />
+            <Kpi label="Orders placed" icon="bag" value={s.volume.placed} hint={`${s.volume.cancelled} cancelled (${formatPercent(s.volume.cancellationRate)})`} />
+            <Kpi label="Delivered" icon="check" value={s.volume.delivered} hint={`${s.performance.reassignments} reassignment(s)`} />
+            <Kpi label="Food value" icon="store" value={formatLkr(s.money.grossFoodValue)} hint="owed to outlets" />
+            <Kpi label="Delivery fees" icon="bike" value={formatLkr(s.money.deliveryFees)} hint={`riders ${formatLkr(s.money.riderShare)} · platform ${formatLkr(s.money.platformFeeIncome)}`} />
             <Kpi
-              label="COD collected (net)"
+              label="COD collected (net)" icon="cash"
               value={formatLkr(s.money.codCollected)}
               tone={s.reconciliation.ok ? 'good' : 'warn'}
               hint={s.reconciliation.ok ? '✓ reconciled' : `⚠ ${formatLkr(s.reconciliation.difference)} on ${s.reconciliation.mismatchOrderIds.length} order(s)`}
             />
-            <Kpi label="Average order" value={s.money.averageOrderValue === null ? '–' : formatLkr(s.money.averageOrderValue)} hint="food + fee per delivered order" />
+            <Kpi label="Average order" icon="orders" value={s.money.averageOrderValue === null ? '–' : formatLkr(s.money.averageOrderValue)} hint="food + fee per delivered order" />
             <Kpi
-              label="Median delivery"
+              label="Median delivery" icon="timer"
               value={formatMinutes(s.performance.deliveryMinutes.median)}
               hint={`90th percentile ${formatMinutes(s.performance.deliveryMinutes.p90)}`}
             />
-            <Kpi label="On time" value={formatPercent(s.performance.onTimeRate)} hint={`≤ ${s.performance.onTimeTargetMinutes} min · accept median ${formatMinutes(s.performance.timeToAcceptMinutes.median)}`} />
+            <Kpi label="On time" icon="chart" value={formatPercent(s.performance.onTimeRate)} hint={`≤ ${s.performance.onTimeTargetMinutes} min · accept median ${formatMinutes(s.performance.timeToAcceptMinutes.median)}`} />
           </>
         )}
       </div>
 
       {s && s.money.codOutstanding > 0 && (
-        <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+        <div className="px-4 py-2.5 rounded-xl bg-warn-container/60 text-warn text-label">
           {formatLkr(s.money.codOutstanding)} is outstanding on delivered orders that are not marked as collected.
         </div>
       )}
@@ -112,7 +115,7 @@ export default function ReportsPage() {
         ) : s && s.volume.placed === 0 && s.volume.delivered === 0 && s.volume.cancelled === 0 ? (
           <EmptyState>No orders in this period</EmptyState>
         ) : (
-          <Table head={['Date', 'Placed', 'Delivered', 'Cancelled', 'Food value', 'Fees', 'COD (net)', 'Median', 'On time', '']}>
+          <Table head={['Date', 'Placed', 'Delivered', 'Cancelled', 'Food value', 'Fees', 'COD (net)', 'Median', 'On time', '']} right={[4, 5, 6]}>
             {report.data.daily.map(d => (
               <tr key={d.from}>
                 <Td>{formatLocalDate(d.from)}</Td>
@@ -124,7 +127,7 @@ export default function ReportsPage() {
                 <Td className="tabular-nums text-right">{formatLkr(d.money.codCollected)}</Td>
                 <Td>{formatMinutes(d.performance.deliveryMinutes.median)}</Td>
                 <Td>{formatPercent(d.performance.onTimeRate)}</Td>
-                <Td>{d.reconciliation.ok ? '' : <span className="text-amber-400">⚠ {formatLkr(d.reconciliation.difference)}</span>}</Td>
+                <Td>{d.reconciliation.ok ? '' : <span className="text-warn">⚠ {formatLkr(d.reconciliation.difference)}</span>}</Td>
               </tr>
             ))}
           </Table>
@@ -137,10 +140,10 @@ export default function ReportsPage() {
         ) : s.riders.length === 0 ? (
           <EmptyState>No deliveries in this period</EmptyState>
         ) : (
-          <Table head={['Rider', 'Delivered', 'Median time', 'On time', 'Fees earned']}>
+          <Table head={['Rider', 'Delivered', 'Median time', 'On time', 'Fees earned']} right={[4]}>
             {s.riders.map(r => (
               <tr key={r.riderId}>
-                <Td className="font-semibold text-slate-100">{r.riderName ?? r.riderId}</Td>
+                <Td className="font-semibold text-ink">{r.riderName ?? r.riderId}</Td>
                 <Td className="tabular-nums">{r.delivered}</Td>
                 <Td>{formatMinutes(r.medianDeliveryMinutes)}</Td>
                 <Td>{formatPercent(r.onTimeRate)}</Td>

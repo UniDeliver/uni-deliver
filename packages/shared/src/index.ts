@@ -10,3 +10,5 @@ export * from './reporting/time';
 export * from './reporting/metrics';
 export * from './schemas/catalogue.schema';
 export * from './schemas/settings.schema';
+export * from './schemas/payment.schema';
+export * from './reporting/reconciliation';
