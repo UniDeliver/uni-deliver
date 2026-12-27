@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localDateSchema } from './admin.schema';
 
 /**
  * Customer feedback / complaint contract (SHA-1).
@@ -86,10 +87,14 @@ export const adminFeedbackQuerySchema = z.object({
   topic: z.enum(FEEDBACK_TOPICS).optional(),
   priority: z.enum(FEEDBACK_PRIORITIES).optional(),
   orderNo: z.string().trim().max(32).optional(),
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional(),
+  from: localDateSchema.optional(),
+  to: localDateSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+}).superRefine((val, ctx) => {
+  if (val.from && val.to && val.from > val.to) {
+    ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
+  }
 });
 export type AdminFeedbackQuery = z.infer<typeof adminFeedbackQuerySchema>;
 
