@@ -1,14 +1,19 @@
+
 import { z } from 'zod';
 
-// MongoDB ObjectId validation
 const objectIdSchema = z.string().regex(
   /^[a-fA-F0-9]{24}$/,
   'Invalid ID'
 );
 
-// ==========================================
+const categoryNameSchema = z.string()
+  .trim()
+  .min(1)
+  .max(100);
+
+
 // RESTAURANT SCHEMAS
-// ==========================================
+
 
 export const restaurantQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
@@ -27,9 +32,12 @@ export const createRestaurantSchema = z.object({
   address: z.string().trim().min(1).max(250),
   area: z.string().trim().min(1).max(100),
 
-  categories: z.array(
-    z.string().trim().min(1).max(100)
-  ).default([]),
+  categories: z.array(categoryNameSchema)
+    .refine(
+      (items) => new Set(items).size === items.length,
+      { message: 'Duplicate categories are not allowed' }
+    )
+    .default([]),
 
   imageUrl: z.string().url().optional(),
   isActive: z.boolean().default(true),
@@ -37,20 +45,14 @@ export const createRestaurantSchema = z.object({
   sortOrder: z.number().int().nonnegative().default(0),
 });
 
-export const updateRestaurantSchema = z.object({
+export const updateRestaurantSchema = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),
   phone: z.string().trim().min(1).max(20).optional(),
   address: z.string().trim().min(1).max(250).optional(),
   area: z.string().trim().min(1).max(100).optional(),
-
-  categories: z.array(
-    z.string().trim().min(1).max(100)
-  ).optional(),
-
   imageUrl: z.string().url().optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().nonnegative().optional(),
-
 }).refine(
   (data) => Object.keys(data).length > 0,
   {
@@ -62,9 +64,9 @@ export const restaurantAvailabilitySchema = z.object({
   isOpen: z.boolean(),
 });
 
-// ==========================================
+
 // MENU ITEM SCHEMAS
-// ==========================================
+
 
 export const menuItemParamsSchema = z.object({
   id: objectIdSchema,
@@ -73,32 +75,20 @@ export const menuItemParamsSchema = z.object({
 
 export const createMenuItemSchema = z.object({
   name: z.string().trim().min(1).max(100),
-
   description: z.string().trim().max(500).optional(),
-
-  category: z.string().trim().min(1).max(100),
-
-  // Price stored in LKR cents
+  category: categoryNameSchema,
   price: z.number().int().nonnegative(),
-
   imageUrl: z.string().url().optional(),
-
   isAvailable: z.boolean().default(true),
 });
 
 export const updateMenuItemSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
-
   description: z.string().trim().max(500).optional(),
-
-  category: z.string().trim().min(1).max(100).optional(),
-
+  category: categoryNameSchema.optional(),
   price: z.number().int().nonnegative().optional(),
-
   imageUrl: z.string().url().optional(),
-
   isAvailable: z.boolean().optional(),
-
 }).refine(
   (data) => Object.keys(data).length > 0,
   {
@@ -110,9 +100,24 @@ export const menuItemAvailabilitySchema = z.object({
   isAvailable: z.boolean(),
 });
 
-// ==========================================
+
+// CATEGORY MANAGEMENT SCHEMAS
+export const categoryParamsSchema = z.object({
+  id: objectIdSchema,
+  category: categoryNameSchema,
+});
+
+export const createCategorySchema = z.object({
+  name: categoryNameSchema,
+});
+
+export const updateCategorySchema = z.object({
+  name: categoryNameSchema,
+});
+
+
 // INFERRED TYPES
-// ==========================================
+
 
 export type RestaurantQuery = z.infer<
   typeof restaurantQuerySchema
@@ -140,4 +145,12 @@ export type UpdateMenuItemInput = z.infer<
 
 export type MenuItemAvailabilityInput = z.infer<
   typeof menuItemAvailabilitySchema
+>;
+
+export type CreateCategoryInput = z.infer<
+  typeof createCategorySchema
+>;
+
+export type UpdateCategoryInput = z.infer<
+  typeof updateCategorySchema
 >;
