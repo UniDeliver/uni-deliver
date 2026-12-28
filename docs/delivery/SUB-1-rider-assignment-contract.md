@@ -3,7 +3,7 @@
 **Owner:** H.M.C.B. Subasinghe  
 **Reviewer:** R. Kirisshoban  
 **Related owners:** H.K.A. Uthkarsha (orders/lifecycle), M. Sharupan (admin operations)  
-**Status:** Design draft; proposed rules below require the approvals listed at the end.
+**Status:** Admin assignment decisions confirmed; rider lifecycle, rejection persistence, assigned-order projection and COD decisions remain open with their respective owners.
 
 This contract reuses the canonical `OrderModel`, `OrderStatus`, and shared order DTOs. It does not define a second order model or copy shared types. A documented API or proposal is not considered implemented until its route and service exist in the backend.
 
@@ -12,15 +12,17 @@ This contract reuses the canonical `OrderModel`, `OrderStatus`, and shared order
 ### Implemented in code
 
 - The canonical order aggregate is `backend/src/models/order.model.ts`. It stores `riderId`, `status`, `statusHistory`, item and pricing snapshots, a delivery-address snapshot, COD payment snapshot and cancellation record.
-- `backend/src/modules/orders/orders.service.ts` creates customer orders and atomically cancels only orders that are still `pending` and owned by that customer. It does not implement rider assignment, acceptance, rejection, active-order listing, or rider status changes.
-- `backend/src/modules/orders/orders.routes.ts` applies `authenticate` and `authorize(Role.CUSTOMER)` to its order routes. It is not a rider API.
+- `backend/src/modules/orders/orders.service.ts` creates customer orders, atomically cancels pending customer-owned orders, and conditionally updates rider-owned delivery status with `expectedStatus`.
+- `backend/src/modules/orders/assignment.service.ts` shares one conditional `pending`/unassigned claim between admin assignment and rider acceptance; reassignment conditionally matches status and `expectedRiderId`.
+- Admin rider assignment and rider accept/status routes are mounted separately from the customer-only `orders.routes.ts`.
+- `GET /api/v1/admin/riders?available=true` returns the allowlisted `AdminRiderDto` fields and counts orders in the shared active-delivery status set.
 - Shared types include `OrderDto` and `RiderAvailableOrderDto` in `packages/shared/src/types/order.types.ts`.
 - Shared lifecycle roles and transitions are defined by `ORDER_TRANSITIONS` and `canTransitionOrderStatus` in `packages/shared/src/schemas/order.schema.ts`.
-- Shared status-update validation accepts `status` and optional `note` (max 240 characters); it does not accept an `expectedStatus` field. The cancellation reason schema allows 3–240 characters.
+- Shared rider status-update validation accepts `status`, required `expectedStatus`, and optional `note` (max 240 characters). The cancellation reason schema allows 3–240 characters.
 
 ### Documented, but not implemented
 
-- `architecture.md` §7.5 lists rider available, accept, reject, active-order, status-update and collect-payment endpoints.
+- `architecture.md` §7.5 lists rider available, accept, reject, active-order, status-update and collect-payment endpoints. Accept and status-update are implemented; the available/active/detail/reject/collect-payment endpoints remain absent.
 - `architecture.md` §8.4 lists `rejectedByRiderIds`, but that field is **not present** in the canonical model or shared order type.
 - `architecture.md` §9 describes atomic acceptance and conditional status updates.
 - `docs/admin/SHA-1-operations-and-reconciliation.md` §2 proposes admin assign/reassign request shapes and requires `expectedStatus`.
@@ -36,7 +38,7 @@ GET /api/v1/rider/orders/available
 Authorization: Bearer <rider-token>
 ```
 
-The path and rider role are documented in `architecture.md` §7.5. The route and response implementation are pending.
+The path and rider role are documented in `architecture.md` §7.5. The list route remains pending because `itemCount` semantics in `RiderAvailableOrderDto` still require Uthkarsha's decision.
 
 ### Eligibility rules
 
@@ -51,7 +53,7 @@ It must also be excluded if the current rider rejected it. That exclusion is spe
 
 Orders assigned to another rider are excluded because they no longer satisfy `riderId = null`. Cancelled and other non-pending orders are excluded because they no longer satisfy `status = pending`.
 
-Zone filtering, sorting and pagination are not specified by the existing shared rider DTO or endpoint contract; do not add them without agreement.
+For admin rider selection, include active accounts that are available and do not filter by zone. The rider order list has no zone filter in its current contract. Sorting and pagination are not specified by the existing shared rider DTO or endpoint contract; do not add them without agreement.
 
 ### Response fields
 
@@ -119,9 +121,9 @@ After reassignment, the former rider must lose access to future reads and mutati
 
 ## 4. Admin assignment and reassignment
 
-### Proposed admin endpoints
+### Admin endpoints
 
-SHA-1 specifies assignment through:
+Assignment is implemented through:
 
 ```http
 PATCH /api/v1/admin/orders/:id/assign
@@ -129,7 +131,7 @@ Authorization: Bearer <admin-token>
 Content-Type: application/json
 ```
 
-Initial assignment proposal:
+Initial assignment request:
 
 ```json
 {
@@ -138,40 +140,43 @@ Initial assignment proposal:
 }
 ```
 
-SHA-1 proposes initial assignment only for `pending` orders without a rider. The shared lifecycle allows `pending -> accepted` by admin, and `architecture.md` describes admin assignment as an accept action. Whether assignment must set `status` to `accepted` immediately is still an owner decision.
+Initial assignment is allowed only for `pending` orders without a rider. It immediately changes the order to `accepted`; the rider does not need to confirm an admin assignment. The initial request does not require a reason.
 
-Reassignment proposal:
+Reassignment request:
 
 ```json
 {
   "riderId": "64f000000000000000000021",
   "expectedStatus": "accepted",
+  "expectedRiderId": "64f000000000000000000020",
   "reason": "Original rider became unavailable"
 }
 ```
 
-SHA-1 proposes reassignment from `accepted` or `preparing`, with a required reason. The backend endpoint does not exist. Reassignment must check the expected current status and current rider assignment, validate that the target rider is eligible, and record an auditable change. Whether it preserves status, returns the order to `pending`, or requires rider acknowledgement needs agreement.
+Reassignment is allowed only from `accepted` or `preparing`. It requires a 3–240 character reason and the `expectedRiderId` the administrator saw. The conditional update must match both the expected status and current rider ID; a stale rider ID returns HTTP 409. Reassignment preserves the current order status and changes only `riderId`; no rider confirmation is required.
 
-SHA-1 also proposes `GET /api/v1/admin/riders?available=true` for a rider picker, but this SUB-1 document does not define a new rider-list DTO.
+`GET /api/v1/admin/riders?available=true` returns only `id`, `name`, and `activeDeliveries`. With `available=true`, only active accounts whose rider profile is available are returned. Do not apply zone filtering. `activeDeliveries` counts that rider's orders in `accepted`, `preparing`, `picked_up`, or `out_for_delivery`.
 
-### Proposed assignment response
+### Assignment response
 
 No canonical assignment response DTO or endpoint response is published. A response should confirm the current order ID, order number, status and assigned rider ID/name, or the admin client can refetch its existing admin order detail. The exact shape must be agreed before implementation; do not reuse the full customer `OrderDto` for an admin operation.
 
-Sensitive assignment and reassignment should be auditable. SHA-1 names `order.assign` and `order.reassign`; confirm the audit payload and reason requirements with Sharupan.
+Use the existing audit infrastructure for assignment and reassignment. Record `order.assign` for initial admin assignment and rider acceptance, and `order.reassign` for reassignment. Include the actor and before/after rider IDs using the existing audit entry shape; include the reassignment reason in the audit record.
+
+The order mutation and its audit entry run in one MongoDB transaction with the same session. A transaction-unsupported topology fails the request explicitly; assignment never falls back to a non-transactional write. Local standalone MongoDB must be configured as a replica set, or use a transaction-capable Atlas/sharded deployment.
 
 ## 5. Rider accept and reject
 
 ### Accept
 
-Documented endpoint:
+Implemented endpoint:
 
 ```http
 POST /api/v1/rider/orders/:id/accept
 Authorization: Bearer <rider-token>
 ```
 
-The architecture's atomic claim changes a pending, unassigned order to `accepted`, assigns the current rider, and appends an accepted status-history entry. Request body and success response shape are not defined by the shared contract. Proposed request: an empty JSON object; order identity comes from the path and rider identity from the authenticated user.
+The shared atomic claim changes a pending, unassigned order to `accepted`, assigns the authenticated rider, appends an accepted status-history entry, and records `order.assign`. The request body is a strict empty JSON object; the mutation returns `{ data: null }`.
 
 An accept must only succeed for an active authenticated rider and an eligible order. The service must not trust a rider ID supplied by the client.
 
@@ -216,11 +221,11 @@ Current code returns `ORDER_NOT_CANCELLABLE` after a lost customer cancellation 
 
 ### Admin assignment versus rider acceptance
 
-Both operations must atomically require `status = pending` and `riderId = null`. Exactly one may assign the order. The losing request must receive a conflict and refetch state.
+Admin assignment and rider acceptance must call the same atomic assignment service, which conditions on `status = pending` and `riderId = null`. Exactly one may assign the order. The losing request receives HTTP 409 and refetches state.
 
 ### Reassignment races
 
-Reassignment must condition on the expected status and the rider currently assigned at the time the admin confirmed the action. This prevents a stale admin screen from overwriting a newer assignment. A reassignment cannot revive a cancelled or terminal order. Whether reassignment may occur after `picked_up` is unresolved; SHA-1 currently proposes it only from `accepted` or `preparing`.
+Reassignment must condition on `expectedStatus` and `expectedRiderId` from the admin's current view. A stale rider ID returns HTTP 409. Reassignment is limited to `accepted` or `preparing`, preserves status, and cannot revive a cancelled or terminal order.
 
 ## 7. Assigned-rider access permissions
 
@@ -253,13 +258,13 @@ The following matrix is the existing shared `ORDER_TRANSITIONS` contract. The �
 | `delivered` | — | none | Terminal |
 | `cancelled` | — | none | Terminal |
 
-Every successful transition should append `statusHistory`. The order service currently implements customer cancellation history but does not implement the rider transitions, assignment audit, or transition notifications.
+Every successful rider status transition appends `statusHistory`. Rider transitions and assignment audit events are implemented; transition notifications are not.
 
-The shared schema currently validates `{ status, note? }`, with `note` limited to 240 characters. Architecture requires expected-current-status conditional updates; SHA-1 uses an `expectedStatus` request convention, but it is not currently part of `updateOrderStatusSchema`. The owners must agree on one request contract before implementation.
+The shared schema validates `{ status, expectedStatus, note? }`, with `note` limited to 240 characters. The rider status service conditionally matches the expected current status and assigned rider before changing the status.
 
 ## 9. API proposal and examples
 
-All routes below are documented/planned, not currently implemented.
+The accept and status routes below are implemented. The other routes remain blocked or pending.
 
 ### Available list
 
@@ -280,20 +285,7 @@ Content-Type: application/json
 {}
 ```
 
-Proposed success envelope, containing only the result needed to identify the accepted assignment:
-
-```json
-{
-  "data": {
-    "id": "64f000000000000000000001",
-    "orderNo": "UD-20261225-0001",
-    "status": "accepted",
-    "riderId": "64f000000000000000000020"
-  }
-}
-```
-
-The response shape is a proposal pending agreement; it is not an existing shared DTO.
+The implemented accept and assignment mutations return the existing `{ data: null }` envelope; clients refetch their relevant list/detail data. No new assignment response DTO is introduced.
 
 ### Reject
 
@@ -320,7 +312,7 @@ Content-Type: application/json
 }
 ```
 
-For reassignment, SHA-1's proposed payload adds `reason` and supplies the expected current status. Response should confirm assignment or require the admin client to refetch the existing admin order detail.
+For reassignment, include `expectedRiderId` and a required 3–240 character `reason`, in addition to `riderId` and `expectedStatus`. The admin client refetches after success or a 409; no new assignment response DTO is approved.
 
 ### Assigned order status
 
@@ -332,7 +324,7 @@ Authorization: Bearer <rider-token>
 Content-Type: application/json
 ```
 
-The existing shared schema provides `status` and optional `note`. Proposed stale-write-safe example (requires adding/approving `expectedStatus` in the shared request contract):
+The shared schema requires `status` and `expectedStatus`, with optional `note`:
 
 ```json
 {
@@ -349,7 +341,7 @@ The assigned-rider endpoint must return only the agreed rider projection, never 
 ### Validation rules grounded in current shared schemas
 
 - `status` must be a value from the existing `OrderStatus` enum.
-- Shared status-update object is strict and accepts only `status` plus optional `note`.
+- Shared status-update object is strict and accepts `status`, required `expectedStatus`, plus optional `note`.
 - `note` is trimmed and limited to 240 characters.
 - Cancellation reason, when supplied, is trimmed and limited to 3–240 characters.
 - Monetary values in the canonical order model are integer LKR minor units.
@@ -361,10 +353,14 @@ These are implementation requirements, not existing rider schemas:
 - Authentication required; rider routes require active `Role.RIDER`; admin assignment requires active `Role.ADMIN`.
 - Validate order and rider IDs as MongoDB ObjectIds.
 - Do not accept rider identity from the rider's request body.
-- Assignment target must exist and be an eligible rider; active/available eligibility needs agreement.
-- Assignment/reassignment must validate an expected current status. Reassignment reason follows SHA-1's required-reason proposal.
+- Assignment target must exist, have an active account and be available. Do not zone-filter the admin rider picker.
+- Initial assignment requires `expectedStatus = pending` and no current rider; it sets status to `accepted`.
+- Reassignment requires `expectedStatus` of `accepted` or `preparing`, a matching `expectedRiderId`, and a trimmed 3–240 character reason. It preserves status and only changes the rider.
+- Initial assignment does not require a reason.
+- Assignment and rider acceptance use the same atomic service and return HTTP 409 for a competing claim. Reassignment returns HTTP 409 for a stale `expectedRiderId`.
+- Record the existing audit events `order.assign` and `order.reassign`; do not create a second audit model or service.
 - Reject only pending, unassigned orders. Its persistent record must be supported by an approved schema field before the route is implemented.
-- Status mutation must verify both allowed transition and `riderId` ownership in the same service operation.
+- Status mutation verifies the allowed transition and `riderId` ownership in the conditional service operation.
 - Unknown request fields should be rejected, consistent with the shared strict schemas.
 
 ### Test scenarios required before marking SUB-1 complete
@@ -395,7 +391,7 @@ Use synthetic customer/test data; do not put real customer details in test outpu
 3. Reconcile `toRiderOrderSummary` output with `RiderAvailableOrderDto`; confirm which representation the endpoint must return without expanding the shared type arbitrarily.
 4. Approve an assigned-rider order projection. `OrderDto` includes `customerId` and `idempotencyKey` and must not be returned wholesale.
 5. Decide whether an assigned rider may receive customer name/phone, which address components they may see, and when they become visible.
-6. Confirm `expectedStatus` in rider status requests and in the shared schema; current schema does not include it.
+6. Confirm the shared status endpoint's stale-update behavior against UTH-3; the implementation now requires `expectedStatus` and performs a conditional update.
 7. Confirm whether customer cancellation remains pending-only or must also enforce the architecture's cancellation time window.
 8. Confirm the condition for `delivered` versus COD collection. The shared schema permits the transition; architecture says collection is required; UTH-1 says COD is recorded separately.
 9. Confirm rider eligibility and whether availability/zone filters apply to the available-order list.
@@ -403,10 +399,6 @@ Use synthetic customer/test data; do not put real customer details in test outpu
 
 ### Sharupan — SHA-1/SHA-3
 
-1. Confirm admin assignment's exact status effect: pending-to-accepted immediately, or assigned-pending until rider acknowledgement.
-2. Confirm reassign eligibility and whether status is preserved or reset; SHA-1 proposes reassignment only from `accepted` or `preparing`.
-3. Confirm required reassignment reason, audit fields/action names and admin success response/refetch behavior.
-4. Confirm eligible rider criteria for the admin picker (`active`, `available/online`, zone, active-delivery count).
-5. Confirm whether admin assignment and rider acceptance call the same atomic assignment service and use the same conflict response.
+The admin assignment decisions recorded in §4 and §10 are confirmed and are no longer open. The assignment response DTO remains intentionally unspecified; clients refetch the existing admin order detail after success or a 409.
 
-Until these decisions are recorded, implement only behavior already represented by the canonical model and shared contract; do not invent schema fields, response DTOs, status transitions, or rider-visible customer data.
+Do not invent rejection persistence, assigned-rider contact/address fields, or COD collection rules. Keep those items blocked until their owners approve the corresponding contracts.

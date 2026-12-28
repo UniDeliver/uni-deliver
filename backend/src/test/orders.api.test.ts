@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { AddressInfo } from 'node:net';
 import { createServer, Server } from 'node:http';
 import jwt from 'jsonwebtoken';
-import mongoose from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 import { after, before, beforeEach, test } from 'node:test';
-import { Role, AccountStatus, OrderStatus } from '@unideliver/shared';
+import {
+  AccountStatus,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  Role,
+} from '@unideliver/shared';
 import app from '../app';
 import { env } from '../config/env';
+import { AuditService, type AuditEntry } from '../modules/audit/audit.service';
+import { AuditLogModel } from '../models/audit-log.model';
 import { OrderModel } from '../models/order.model';
 import { IUser, UserModel } from '../models/user.model';
 
@@ -15,26 +24,47 @@ const ORDER_INPUT = {
 };
 
 let server: Server;
+let apiBaseUrl: string;
 let baseUrl: string;
 let customer: IUser;
 let token: string;
 let customerSequence = 0;
 
+function assertIsolatedTestDatabase(uri: string): void {
+  let databaseName = '';
+  try {
+    databaseName = decodeURIComponent(new URL(uri).pathname.slice(1).split('/')[0] ?? '');
+  } catch {
+    throw new Error('Refusing to run destructive API tests with an invalid MongoDB test URI.');
+  }
+  if (!/^unideliver_test_[a-zA-Z0-9_-]+$/.test(databaseName)) {
+    throw new Error(
+      'Refusing to run destructive API tests unless the database name starts with unideliver_test_.',
+    );
+  }
+}
+
+assertIsolatedTestDatabase(env.MONGODB_URI);
+
 before(async () => {
   await mongoose.connect(env.MONGODB_URI);
-  await Promise.all([UserModel.init(), OrderModel.init()]);
+  await Promise.all([UserModel.init(), OrderModel.init(), AuditLogModel.init()]);
   server = createServer(app);
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
   const address = server.address() as AddressInfo;
-  baseUrl = `http://127.0.0.1:${address.port}/api/v1/orders`;
+  apiBaseUrl = `http://127.0.0.1:${address.port}/api/v1`;
+  baseUrl = `${apiBaseUrl}/orders`;
 });
 
 beforeEach(async () => {
-  await OrderModel.deleteMany({});
-  await UserModel.deleteMany({});
+  await Promise.all([
+    OrderModel.deleteMany({}),
+    UserModel.deleteMany({}),
+    AuditLogModel.deleteMany({}),
+  ]);
   customerSequence += 1;
   customer = await UserModel.create({
     phone: `+9477000${String(customerSequence).padStart(4, '0')}`,
@@ -71,10 +101,11 @@ async function createOrder(body: unknown, key: string) {
 function request(
   url: string,
   init: RequestInit = {},
-  authToken = token,
+  authToken: string | null = token,
 ): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set('authorization', `Bearer ${authToken}`);
+  if (authToken) headers.set('authorization', `Bearer ${authToken}`);
+  else headers.delete('authorization');
   headers.set('content-type', 'application/json');
   return fetch(url, {
     ...init,
@@ -91,6 +122,98 @@ async function createOtherCustomerToken(): Promise<string> {
     addresses: [],
   });
   return jwt.sign({ sub: String(other._id) }, env.JWT_SECRET, { issuer: 'unideliver-api' });
+}
+
+async function createRider(
+  status = AccountStatus.ACTIVE,
+  isAvailable = true,
+): Promise<IUser> {
+  const suffix = randomBytes(5).toString('hex');
+  return UserModel.create({
+    phone: `+9477${suffix}`,
+    role: Role.RIDER,
+    status,
+    name: `Rider ${suffix}`,
+    rider: { vehicleNo: `BIKE-${suffix}`, isAvailable },
+    addresses: [],
+    pushTokens: [],
+  });
+}
+
+async function createAdmin(): Promise<IUser> {
+  const suffix = randomBytes(5).toString('hex');
+  return UserModel.create({
+    phone: `+9478${suffix}`,
+    role: Role.ADMIN,
+    status: AccountStatus.ACTIVE,
+    name: `Admin ${suffix}`,
+    addresses: [],
+    pushTokens: [],
+  });
+}
+
+function tokenFor(user: IUser): string {
+  return jwt.sign({ sub: String(user._id) }, env.JWT_SECRET, { issuer: 'unideliver-api' });
+}
+
+async function createStoredOrder(
+  status = OrderStatus.PENDING,
+  riderId: mongoose.Types.ObjectId | null = null,
+) {
+  const placedAt = new Date();
+  const statusHistory: {
+    status: OrderStatus;
+    at: Date;
+    byRole: Role;
+    byUserId: mongoose.Types.ObjectId;
+  }[] = [{
+    status: OrderStatus.PENDING,
+    at: placedAt,
+    byRole: Role.CUSTOMER,
+    byUserId: customer._id,
+  }];
+  if (status !== OrderStatus.PENDING) {
+    statusHistory.push({
+      status,
+      at: placedAt,
+      byRole: riderId ? Role.RIDER : Role.ADMIN,
+      byUserId: riderId ?? customer._id,
+    });
+  }
+  const suffix = randomBytes(6).toString('hex');
+  return OrderModel.create({
+    orderNo: `UD-TEST-${suffix}`,
+    customerId: customer._id,
+    restaurantId: new mongoose.Types.ObjectId(),
+    restaurantName: 'Campus Cafe',
+    riderId,
+    items: [{
+      menuItemId: new mongoose.Types.ObjectId(),
+      name: 'Tea',
+      unitPrice: 100,
+      quantity: 2,
+      subtotal: 200,
+    }],
+    pricing: { itemsSubtotal: 200, deliveryFee: 50, total: 250 },
+    deliveryAddress: {
+      label: 'Campus',
+      zoneName: 'Hostel B',
+      addressLine1: 'Test address',
+      instructions: 'Private test instruction',
+    },
+    status,
+    statusHistory,
+    payment: {
+      method: PaymentMethod.COD,
+      status: PaymentStatus.UNPAID,
+      expected: 250,
+      amountCollected: null,
+      collectedAt: null,
+    },
+    cancellation: null,
+    idempotencyKey: `test-${suffix}`,
+    requestFingerprint: suffix,
+  });
 }
 
 test('checkout prices items and COD total from server adapters', async () => {
@@ -241,4 +364,234 @@ test('rider acceptance and customer cancellation cannot both win the pending-ord
 
   assert.strictEqual(accepted !== null, !cancellationWon);
   assert.strictEqual(current?.status, cancellationWon ? OrderStatus.CANCELLED : OrderStatus.ACCEPTED);
+});
+
+test('admin rider picker filters active availability and exposes only its allowlisted fields', async () => {
+  const availableRider = await createRider();
+  await createRider(AccountStatus.ACTIVE, false);
+  await createRider(AccountStatus.SUSPENDED, true);
+  await createStoredOrder(OrderStatus.ACCEPTED, availableRider._id);
+  await createStoredOrder(OrderStatus.PICKED_UP, availableRider._id);
+  await createStoredOrder(OrderStatus.DELIVERED, availableRider._id);
+  const admin = await createAdmin();
+  const endpoint = `${apiBaseUrl}/admin/riders?available=true`;
+
+  assert.strictEqual((await request(endpoint, {}, null)).status, 401);
+  assert.strictEqual((await request(endpoint)).status, 403);
+  const response = await request(endpoint, {}, tokenFor(admin));
+  const body = await response.json() as { data: { id: string; name: string; activeDeliveries: number }[] };
+
+  assert.strictEqual(response.status, 200);
+  assert.deepStrictEqual(body.data, [{
+    id: String(availableRider._id),
+    name: availableRider.name,
+    activeDeliveries: 2,
+  }]);
+  assert.deepStrictEqual(Object.keys(body.data[0]).sort(), ['activeDeliveries', 'id', 'name']);
+  assert.strictEqual((await request(`${apiBaseUrl}/admin/riders?available=maybe`, {}, tokenFor(admin))).status, 422);
+});
+
+test('admin assignment immediately accepts and audits the order', async () => {
+  const rider = await createRider();
+  const unavailableRider = await createRider(AccountStatus.ACTIVE, false);
+  const admin = await createAdmin();
+  const order = await createStoredOrder();
+  const endpoint = `${apiBaseUrl}/admin/orders/${order.id}/assign`;
+  const unavailable = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      riderId: String(unavailableRider._id),
+      expectedStatus: OrderStatus.PENDING,
+    }),
+  }, tokenFor(admin));
+  assert.strictEqual(unavailable.status, 409);
+
+  const response = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify({ riderId: String(rider._id), expectedStatus: OrderStatus.PENDING }),
+  }, tokenFor(admin));
+
+  assert.strictEqual(response.status, 200);
+  const updated = await OrderModel.findById(order._id);
+  assert.strictEqual(updated?.status, OrderStatus.ACCEPTED);
+  assert.strictEqual(String(updated?.riderId), String(rider._id));
+  assert.strictEqual(updated?.statusHistory.at(-1)?.byRole, Role.ADMIN);
+  const audit = await AuditLogModel.findOne({ entityId: String(order._id) });
+  assert.strictEqual(audit?.action, 'order.assign');
+});
+
+test('audit failure rolls back the assignment and audit write in the same transaction', async t => {
+  const rider = await createRider();
+  const admin = await createAdmin();
+  const order = await createStoredOrder();
+  const originalRecord = AuditService.record;
+  t.mock.method(AuditService, 'record', async (entry: AuditEntry, session?: ClientSession) => {
+    assert.ok(session, 'assignment must pass its MongoDB session to AuditService');
+    await originalRecord(entry, session);
+    throw new Error('Simulated audit failure');
+  });
+
+  const response = await request(`${apiBaseUrl}/admin/orders/${order.id}/assign`, {
+    method: 'PATCH',
+    body: JSON.stringify({ riderId: String(rider._id), expectedStatus: OrderStatus.PENDING }),
+  }, tokenFor(admin));
+
+  assert.strictEqual(response.status, 500);
+  const unchanged = await OrderModel.findById(order._id).select('status riderId');
+  assert.strictEqual(unchanged?.status, OrderStatus.PENDING);
+  assert.strictEqual(unchanged?.riderId, null);
+  assert.strictEqual(await AuditLogModel.countDocuments({ entityId: String(order._id) }), 0);
+});
+
+test('admin assignment racing rider acceptance has one winner and one conflict', async () => {
+  const assignedRider = await createRider();
+  const acceptingRider = await createRider();
+  const admin = await createAdmin();
+  const order = await createStoredOrder();
+
+  const [adminResponse, riderResponse] = await Promise.all([
+    request(`${apiBaseUrl}/admin/orders/${order.id}/assign`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        riderId: String(assignedRider._id),
+        expectedStatus: OrderStatus.PENDING,
+      }),
+    }, tokenFor(admin)),
+    request(`${apiBaseUrl}/rider/orders/${order.id}/accept`, { method: 'POST', body: '{}' }, tokenFor(acceptingRider)),
+  ]);
+  const statuses = [adminResponse.status, riderResponse.status].sort();
+  assert.deepStrictEqual(statuses, [200, 409]);
+  const current = await OrderModel.findById(order._id).select('status riderId');
+  assert.strictEqual(current?.status, OrderStatus.ACCEPTED);
+  assert.ok([String(assignedRider._id), String(acceptingRider._id)].includes(String(current?.riderId)));
+  assert.strictEqual(await AuditLogModel.countDocuments({ entityId: String(order._id), action: 'order.assign' }), 1);
+});
+
+test('two riders racing to accept an order have one winner and one conflict', async () => {
+  const firstRider = await createRider();
+  const secondRider = await createRider();
+  const suspendedRider = await createRider(AccountStatus.SUSPENDED);
+  const order = await createStoredOrder();
+  const endpoint = `${apiBaseUrl}/rider/orders/${order.id}/accept`;
+  const unauthenticated = await request(endpoint, { method: 'POST', body: '{}' }, null);
+  const customerAttempt = await request(endpoint, { method: 'POST', body: '{}' });
+  const suspendedAttempt = await request(endpoint, { method: 'POST', body: '{}' }, tokenFor(suspendedRider));
+  const clientIdentityAttempt = await request(endpoint, {
+    method: 'POST',
+    body: JSON.stringify({ riderId: String(firstRider._id) }),
+  }, tokenFor(firstRider));
+  assert.strictEqual(unauthenticated.status, 401);
+  assert.strictEqual(customerAttempt.status, 403);
+  assert.strictEqual(suspendedAttempt.status, 403);
+  assert.strictEqual(clientIdentityAttempt.status, 422);
+
+  const [first, second] = await Promise.all([
+    request(endpoint, { method: 'POST', body: '{}' }, tokenFor(firstRider)),
+    request(endpoint, { method: 'POST', body: '{}' }, tokenFor(secondRider)),
+  ]);
+  assert.deepStrictEqual([first.status, second.status].sort(), [200, 409]);
+  const updated = await OrderModel.findById(order._id).select('status riderId');
+  assert.strictEqual(updated?.status, OrderStatus.ACCEPTED);
+  assert.ok([String(firstRider._id), String(secondRider._id)].includes(String(updated?.riderId)));
+  assert.strictEqual(await AuditLogModel.countDocuments({ entityId: String(order._id), action: 'order.assign' }), 1);
+});
+
+test('rider acceptance and customer cancellation through their APIs cannot both win', async () => {
+  const rider = await createRider();
+  const order = await createStoredOrder();
+  const [acceptResponse, cancelResponse] = await Promise.all([
+    request(`${apiBaseUrl}/rider/orders/${order.id}/accept`, {
+      method: 'POST',
+      body: '{}',
+    }, tokenFor(rider)),
+    request(`${baseUrl}/${order.id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Customer changed plans' }),
+    }),
+  ]);
+  const accepted = acceptResponse.status === 200;
+  assert.ok(accepted || cancelResponse.status === 200);
+  assert.ok(accepted ? cancelResponse.status === 409 : acceptResponse.status === 409);
+
+  const current = await OrderModel.findById(order._id).select('status riderId');
+  assert.strictEqual(
+    current?.status,
+    accepted ? OrderStatus.ACCEPTED : OrderStatus.CANCELLED,
+  );
+  assert.strictEqual(accepted, Boolean(current?.riderId));
+});
+
+test('reassignment preserves status, checks the expected rider and audits the reason', async () => {
+  const originalRider = await createRider();
+  const replacementRider = await createRider();
+  const admin = await createAdmin();
+  const order = await createStoredOrder(OrderStatus.PREPARING, originalRider._id);
+  const endpoint = `${apiBaseUrl}/admin/orders/${order.id}/assign`;
+  const validInput = {
+    riderId: String(replacementRider._id),
+    expectedStatus: OrderStatus.PREPARING,
+    expectedRiderId: String(originalRider._id),
+    reason: 'Original rider became unavailable',
+  };
+
+  const reassigned = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(validInput),
+  }, tokenFor(admin));
+  assert.strictEqual(reassigned.status, 200);
+  const updated = await OrderModel.findById(order._id);
+  assert.strictEqual(updated?.status, OrderStatus.PREPARING);
+  assert.strictEqual(String(updated?.riderId), String(replacementRider._id));
+  const audit = await AuditLogModel.findOne({ entityId: String(order._id), action: 'order.reassign' });
+  assert.strictEqual(audit?.after?.reason, validInput.reason);
+
+  const stale = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(validInput),
+  }, tokenFor(admin));
+  assert.strictEqual(stale.status, 409);
+  assert.strictEqual(String((await OrderModel.findById(order._id))?.riderId), String(replacementRider._id));
+});
+
+test('rider status update is owner- and expected-status-checked without collecting COD', async () => {
+  const rider = await createRider();
+  const otherRider = await createRider();
+  const order = await createStoredOrder(OrderStatus.OUT_FOR_DELIVERY, rider._id);
+  const endpoint = `${apiBaseUrl}/rider/orders/${order.id}/status`;
+  const input = {
+    status: OrderStatus.DELIVERED,
+    expectedStatus: OrderStatus.OUT_FOR_DELIVERY,
+  };
+
+  const wrongOwner = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, tokenFor(otherRider));
+  assert.strictEqual(wrongOwner.status, 404);
+
+  const invalidTransition = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      status: OrderStatus.PREPARING,
+      expectedStatus: OrderStatus.OUT_FOR_DELIVERY,
+    }),
+  }, tokenFor(rider));
+  assert.strictEqual(invalidTransition.status, 409);
+
+  const delivered = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, tokenFor(rider));
+  assert.strictEqual(delivered.status, 200);
+  const updated = await OrderModel.findById(order._id);
+  assert.strictEqual(updated?.status, OrderStatus.DELIVERED);
+  assert.strictEqual(updated?.payment.status, 'unpaid');
+  assert.strictEqual(updated?.payment.amountCollected, null);
+  assert.strictEqual(updated?.statusHistory.at(-1)?.status, OrderStatus.DELIVERED);
+
+  const stale = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, tokenFor(rider));
+  assert.strictEqual(stale.status, 409);
 });

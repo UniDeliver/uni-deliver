@@ -32,7 +32,7 @@ const SPECS: Record<OrderActionId, OrderActionSpec> = {
 export function allowedOrderActions(status: OrderStatus, hasRider: boolean): OrderActionSpec[] {
   const ids: OrderActionId[] = [];
   if (status === OrderStatus.PENDING && !hasRider) ids.push('assign');
-  if (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('reassign');
+  if (hasRider && (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING)) ids.push('reassign');
   if (status === OrderStatus.ACCEPTED) ids.push('unassign', 'mark_preparing');
   if (status === OrderStatus.PREPARING || status === OrderStatus.PICKED_UP) ids.push('advance');
   if (status === OrderStatus.PENDING || status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('cancel');
@@ -49,6 +49,7 @@ export interface OrderActionInput {
   expectedStatus: OrderStatus;
   reason?: string;
   riderId?: string;
+  expectedRiderId?: string;
 }
 
 /** Calls the owning service. The endpoints do not exist yet; see §5 of the operations spec. */
@@ -60,7 +61,15 @@ export async function runOrderAction(token: string | null, action: OrderActionId
   switch (action) {
     case 'assign':
     case 'reassign':
-      await send(`/admin/orders/${id}/assign`, { riderId: input.riderId, expectedStatus: input.expectedStatus, reason: input.reason });
+      if (!input.riderId) throw new Error('Choose an eligible rider before assigning this order.');
+      await send(`/admin/orders/${id}/assign`, {
+        riderId: input.riderId,
+        expectedStatus: input.expectedStatus,
+        ...(action === 'reassign' ? {
+          expectedRiderId: input.expectedRiderId,
+          reason: input.reason,
+        } : {}),
+      });
       return;
     case 'unassign':
       await send(`/admin/orders/${id}/status`, { to: OrderStatus.PENDING, expectedStatus: input.expectedStatus, reason: input.reason });

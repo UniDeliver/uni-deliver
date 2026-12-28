@@ -54,14 +54,25 @@ export const createOrderSchema = z
   });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 
-/** PATCH /api/v1/orders/:id/status (Rider / Admin lifecycle update). */
+/** POST /api/v1/rider/orders/:id/accept; identity comes from the authenticated rider. */
+export const acceptRiderOrderSchema = z.object({}).strict();
+
+/** PATCH /api/v1/rider/orders/:id/status; identity comes from the authenticated rider. */
 export const updateOrderStatusSchema = z
   .object({
     status: z.enum(orderStatuses),
+    expectedStatus: z.enum(orderStatuses),
     note: z.string().trim().max(240).optional(),
   })
   .strict();
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
+
+export const ACTIVE_DELIVERY_STATUSES: readonly OrderStatus[] = [
+  OrderStatus.ACCEPTED,
+  OrderStatus.PREPARING,
+  OrderStatus.PICKED_UP,
+  OrderStatus.OUT_FOR_DELIVERY,
+];
 
 export const ORDER_TRANSITIONS: Record<
   OrderStatus,

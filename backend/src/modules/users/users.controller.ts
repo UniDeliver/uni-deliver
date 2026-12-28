@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { UsersService } from './users.service';
 import { AppError } from '../../utils/errors';
+import { AdminRiderListQuery } from '@unideliver/shared';
 
 export class UsersController {
   /**
@@ -95,6 +96,18 @@ export class UsersController {
           total: result.total,
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/riders
+   */
+  static async listRiders(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const riders = await UsersService.listRiders(req.query as AdminRiderListQuery);
+      res.status(200).json({ data: riders });
     } catch (error) {
       next(error);
     }

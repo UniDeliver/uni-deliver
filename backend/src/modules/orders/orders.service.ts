@@ -10,6 +10,8 @@ import {
   PaymentMethod,
   PaymentStatus,
   Role,
+  UpdateOrderStatusInput,
+  canTransitionOrderStatus,
 } from '@unideliver/shared';
 import { IUser } from '../../models/user.model';
 import { IOrder, OrderModel } from '../../models/order.model';
@@ -281,5 +283,52 @@ export class OrdersService {
     const existing = await OrderModel.findOne({ _id: id, customerId: customer._id }).select('status');
     if (!existing) throw AppError.notFound('Order not found.');
     throw AppError.conflict('ORDER_NOT_CANCELLABLE', 'Only pending orders can be cancelled.');
+  }
+
+  static async updateRiderStatus(
+    rider: IUser,
+    id: string,
+    input: UpdateOrderStatusInput,
+  ): Promise<void> {
+    if (!validId(id)) throw AppError.notFound('Order not found.');
+    if (
+      input.expectedStatus === OrderStatus.PENDING
+      || input.status === OrderStatus.ACCEPTED
+      || !canTransitionOrderStatus(input.expectedStatus, input.status, Role.RIDER)
+    ) {
+      throw AppError.conflict('INVALID_STATUS_TRANSITION', 'This delivery status transition is not allowed.');
+    }
+
+    const changedAt = new Date();
+    const updated = await OrderModel.findOneAndUpdate(
+      {
+        _id: id,
+        riderId: rider._id,
+        status: input.expectedStatus,
+      },
+      {
+        $set: { status: input.status },
+        $push: {
+          statusHistory: {
+            status: input.status,
+            at: changedAt,
+            byRole: Role.RIDER,
+            byUserId: rider._id,
+            ...(input.note ? { note: input.note } : {}),
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (updated) return;
+
+    const current = await OrderModel.findById(id).select('riderId status');
+    if (!current || String(current.riderId) !== String(rider._id)) {
+      throw AppError.notFound('Order not found.');
+    }
+    throw AppError.conflict(
+      'ORDER_STATUS_STALE',
+      'The delivery status changed. Refresh the order before trying again.',
+    );
   }
 }
