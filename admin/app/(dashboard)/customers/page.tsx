@@ -70,7 +70,7 @@ export default function AdminCustomersPage() {
 
       {query.error && <ErrorState error={query.error} onRetry={query.reload} what="customers" />}
       {actionError && (
-        <div role="alert" className="px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
+        <div role="alert" className="px-4 py-3 rounded-xl bg-danger-container text-on-danger-container text-label">
           {actionError}
         </div>
       )}
@@ -93,7 +93,7 @@ export default function AdminCustomersPage() {
               { value: AccountStatus.SUSPENDED, label: 'Suspended' },
             ]}
           />
-          <span className="ml-auto text-xs text-slate-500">{customers.length} customer(s)</span>
+          <span className="ml-auto text-label text-outline">{customers.length} customer(s)</span>
         </div>
 
         {query.loading && !query.data ? (
@@ -105,10 +105,10 @@ export default function AdminCustomersPage() {
             {customers.map(customer => {
               const isActive = customer.status === AccountStatus.ACTIVE;
               return (
-                <tr key={customer.id} className="hover:bg-slate-800/30">
-                  <Td className="font-semibold text-white">{customer.name || 'Incomplete profile'}</Td>
-                  <Td className="font-mono">{customer.phone}</Td>
-                  <Td className="text-slate-400">{customer.email || '–'}</Td>
+                <tr key={customer.id} className="hover:bg-surface-low">
+                  <Td className="font-semibold text-ink">{customer.name || 'Incomplete profile'}</Td>
+                  <Td className="tabular-nums">{customer.phone}</Td>
+                  <Td className="text-ink-soft">{customer.email || '–'}</Td>
                   <Td>{customer.dropOffPoint || '–'}</Td>
                   <Td>
                     <Badge tone={isActive ? 'green' : 'red'}>{customer.status}</Badge>

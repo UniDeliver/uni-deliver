@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { OrderStatus, stuckLevel } from '@unideliver/shared';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -16,7 +17,10 @@ import {
   SampleDataBanner,
   SkeletonRows,
   StaleNotice,
+  Table,
+  Td,
 } from '../../src/components/ui';
+import { Icon } from '../../src/components/icons';
 import { useAdminQuery } from '../../src/hooks/useAdminQuery';
 import { feedbackApi } from '../../src/features/feedback/api';
 import { ordersSource } from '../../src/features/orders/source';
@@ -69,7 +73,9 @@ export default function AdminOverviewPage() {
             live.reload();
           }}
         >
-          ↻ Refresh
+          <span className="flex items-center gap-2">
+            <Icon name="refresh" className="w-4 h-4" /> Refresh
+          </span>
         </Button>
       </PageHeader>
 
@@ -81,23 +87,23 @@ export default function AdminOverviewPage() {
         ) : (
           <>
             <Kpi
-              label="Orders today"
+              label="Orders today" icon="bag"
               value={s.volume.placed}
               hint={`${s.volume.cancelled} cancelled (${formatPercent(s.volume.cancellationRate)})`}
             />
             <Kpi
-              label="Delivered"
+              label="Delivered" icon="check"
               value={s.volume.delivered}
               hint={`median ${formatMinutes(s.performance.deliveryMinutes.median)}`}
             />
-            <Kpi label="Food value" value={formatLkr(s.money.grossFoodValue)} hint="owed to outlets, not income" />
+            <Kpi label="Food value" icon="store" value={formatLkr(s.money.grossFoodValue)} hint="owed to outlets, not income" />
             <Kpi
-              label="Delivery fees"
+              label="Delivery fees" icon="bike"
               value={formatLkr(s.money.deliveryFees)}
               hint={`platform share ${formatLkr(s.money.platformFeeIncome)}`}
             />
             <Kpi
-              label="COD collected"
+              label="COD collected" icon="cash"
               value={formatLkr(s.money.codCollected)}
               tone={s.reconciliation.ok ? 'good' : 'warn'}
               hint={
@@ -107,19 +113,19 @@ export default function AdminOverviewPage() {
               }
             />
             <Kpi
-              label="In progress"
+              label="In progress" icon="truck"
               value={liveSnap?.inProgress ?? '–'}
               hint={`${liveSnap?.waitingForRider ?? 0} waiting for a rider`}
               tone={liveSnap && liveSnap.waitingForRider > 0 ? 'warn' : 'default'}
             />
             <Kpi
-              label="Open complaints"
+              label="Open complaints" icon="chat"
               value={openComplaints ?? '–'}
               hint={highComplaints ? `${highComplaints} high priority` : 'none high priority'}
               tone={highComplaints ? 'warn' : 'default'}
             />
             <Kpi
-              label="On time"
+              label="On time" icon="timer"
               value={formatPercent(s.performance.onTimeRate)}
               hint={`≤ ${s.performance.onTimeTargetMinutes} min from placement`}
             />
@@ -127,62 +133,75 @@ export default function AdminOverviewPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         <Card
-          className="lg:col-span-2"
-          title="Live orders (in progress)"
+          className="xl:col-span-2 min-w-0"
+          title="Live orders in progress"
           action={
-            <Link href="/orders" className="text-xs font-semibold text-orange-400 hover:underline">
+            <Link href="/orders" className="text-label font-semibold text-secondary hover:underline">
               View all →
             </Link>
           }
         >
-          {ordersSource.isSample && <SampleDataBanner owner="Uthkarsha's order API (UTH-3)" />}
+          {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}
           {live.error && <ErrorState error={live.error} onRetry={live.reload} what="live orders" />}
           {live.loading && !live.data ? (
             <SkeletonRows rows={3} />
           ) : live.data && live.data.items.length === 0 ? (
             <EmptyState>No orders in progress right now</EmptyState>
           ) : (
-            <div className="divide-y divide-slate-800/60">
+            <Table head={['Order', 'Drop-off', 'Rider', 'Status', 'Total']}>
               {live.data?.items.map(o => {
                 const mins = minutesSince(o.statusSince, live.data!.now);
                 const level = stuckLevel(o.status, mins, Boolean(o.riderId));
                 return (
-                  <Link key={o.id} href={`/orders/${o.id}`} className="py-3 flex items-center justify-between text-xs hover:bg-slate-800/30 -mx-2 px-2 rounded-lg">
-                    <div>
-                      <div className="font-bold text-slate-200">
-                        {o.orderNo} · {o.restaurantName}
-                      </div>
-                      <div className="text-slate-400 mt-0.5">
-                        {o.zoneName} · Rider: {o.riderName ?? 'Unassigned'}
-                      </div>
-                    </div>
-                    <div className="text-right space-y-1">
-                      <div className="font-extrabold text-white tabular-nums">{formatLkr(o.total)}</div>
-                      <div className="flex gap-1 justify-end items-center">
-                        <OrderStatusBadge status={o.status} />
-                        <PaymentBadge status={o.paymentStatus} />
-                        <span className={`tabular-nums ${level === 'alert' ? 'text-red-400' : level === 'warn' ? 'text-amber-400' : 'text-slate-500'}`}>
-                          {mins} min{level !== 'ok' && ' ⚠'}
+                  <tr key={o.id} className="relative hover:bg-surface-low">
+                    <Td>
+                      {/* The link's ::after covers the row, so the whole row is clickable. */}
+                      <Link href={`/orders/${o.id}`} className="font-bold text-brand after:absolute after:inset-0">
+                        {o.orderNo}
+                      </Link>
+                      <div className="text-xs text-ink-soft mt-0.5">{o.restaurantName}</div>
+                    </Td>
+                    <Td>
+                      <span className="flex items-center gap-1.5">
+                        <Icon name="pin" className="w-4 h-4 text-accent" /> {o.zoneName}
+                      </span>
+                    </Td>
+                    <Td>
+                      {o.riderName ? (
+                        <span className="flex items-center gap-2">
+                          <Avatar name={o.riderName} /> {o.riderName}
                         </span>
+                      ) : (
+                        <span className="text-outline">Unassigned</span>
+                      )}
+                    </Td>
+                    <Td>
+                      <OrderStatusBadge status={o.status} />
+                      <div className={`text-xs mt-1 tabular-nums ${level === 'alert' ? 'text-danger font-semibold' : level === 'warn' ? 'text-warn font-semibold' : 'text-outline'}`}>
+                        {mins} min{level !== 'ok' && ' ⚠'}
                       </div>
-                    </div>
-                  </Link>
+                    </Td>
+                    <Td>
+                      <div className="font-bold tabular-nums mb-1">{formatLkr(o.total)}</div>
+                      <PaymentBadge status={o.paymentStatus} />
+                    </Td>
+                  </tr>
                 );
               })}
-            </div>
+            </Table>
           )}
         </Card>
 
         <Card title="Needs attention">
-          <ul className="space-y-2 text-xs">
+          <ul className="space-y-2 text-label">
             {stuck.map(({ o, level }) => (
               <li key={o.id}>
-                <Link href={`/orders/${o.id}`} className="flex items-center gap-2 text-slate-300 hover:text-white">
+                <Link href={`/orders/${o.id}`} className="flex items-center gap-2.5 p-3 rounded-xl bg-surface-low hover:bg-surface-container transition-colors">
                   <Badge tone={level === 'alert' ? 'red' : 'amber'}>{level}</Badge>
                   {o.orderNo} {o.status.replace(/_/g, ' ')} for {minutesSince(o.statusSince, live.data!.now)} min
-                  {ordersSource.isSample && <span className="text-amber-400/70">(sample)</span>}
+                  {ordersSource.isSample && <span className="text-warn">(sample)</span>}
                 </Link>
               </li>
             ))}
@@ -190,21 +209,21 @@ export default function AdminOverviewPage() {
               .filter(f => f.priority === 'high')
               .map(f => (
                 <li key={f.id}>
-                  <Link href={`/feedback/${f.id}`} className="flex items-center gap-2 text-slate-300 hover:text-white">
+                  <Link href={`/feedback/${f.id}`} className="flex items-center gap-2.5 p-3 rounded-xl bg-surface-low hover:bg-surface-container transition-colors">
                     <Badge tone="red">high</Badge>
                     {f.ticketNo} complaint · {f.topic.replace(/_/g, ' ')}
                   </Link>
                 </li>
               ))}
             {s && !s.reconciliation.ok && (
-              <li className="flex items-center gap-2 text-slate-300">
+              <li className="flex items-center gap-2.5 p-3 rounded-xl bg-surface-low">
                 <Badge tone="amber">COD</Badge>
                 {s.reconciliation.mismatchOrderIds.length} order(s) with a cash mismatch today
               </li>
             )}
-            {complaints.error && <li className="text-red-400">Couldn&apos;t load complaints.</li>}
+            {complaints.error && <li className="text-danger">Couldn&apos;t load complaints.</li>}
             {stuck.length === 0 && !highComplaints && (!s || s.reconciliation.ok) && (
-              <li className="text-slate-500">Nothing needs attention.</li>
+              <li className="text-outline">Nothing needs attention.</li>
             )}
           </ul>
         </Card>
