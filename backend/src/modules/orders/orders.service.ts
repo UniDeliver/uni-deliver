@@ -305,6 +305,9 @@ export class OrdersService {
         _id: id,
         riderId: rider._id,
         status: input.expectedStatus,
+        ...(input.status === OrderStatus.DELIVERED
+          ? { 'payment.status': PaymentStatus.COLLECTED }
+          : {}),
       },
       {
         $set: { status: input.status },
@@ -322,9 +325,17 @@ export class OrdersService {
     );
     if (updated) return;
 
-    const current = await OrderModel.findById(id).select('riderId status');
+    const current = await OrderModel.findById(id).select('riderId status payment.status');
     if (!current || String(current.riderId) !== String(rider._id)) {
       throw AppError.notFound('Order not found.');
+    }
+    if (current.status === input.expectedStatus
+      && input.status === OrderStatus.DELIVERED
+      && current.payment.status !== PaymentStatus.COLLECTED) {
+      throw AppError.conflict(
+        'COD_COLLECTION_REQUIRED',
+        'Record COD collection before completing this delivery.',
+      );
     }
     throw AppError.conflict(
       'ORDER_STATUS_STALE',

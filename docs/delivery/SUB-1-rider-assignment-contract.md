@@ -254,7 +254,7 @@ The following matrix is the existing shared `ORDER_TRANSITIONS` contract. The �
 | `preparing` | `picked_up` | admin, rider | Rider must be assigned |
 | `preparing` | `cancelled` | admin | Admin only |
 | `picked_up` | `out_for_delivery` | admin, rider | Rider must be assigned |
-| `out_for_delivery` | `delivered` | admin, rider | Rider must be assigned; COD condition unresolved |
+| `out_for_delivery` | `delivered` | admin, rider | Rider must be assigned and payment must already be recorded as collected; COD collection API is still owned by KIR |
 | `delivered` | — | none | Terminal |
 | `cancelled` | — | none | Terminal |
 
@@ -361,6 +361,7 @@ These are implementation requirements, not existing rider schemas:
 - Record the existing audit events `order.assign` and `order.reassign`; do not create a second audit model or service.
 - Reject only pending, unassigned orders. Its persistent record must be supported by an approved schema field before the route is implemented.
 - Status mutation verifies the allowed transition and `riderId` ownership in the conditional service operation.
+- Delivery completion additionally conditions on `payment.status = collected`, matching SHA-1's rule that rider delivery follows COD collection. This does not implement cash collection or reconciliation.
 - Unknown request fields should be rejected, consistent with the shared strict schemas.
 
 ### Test scenarios required before marking SUB-1 complete
@@ -393,7 +394,7 @@ Use synthetic customer/test data; do not put real customer details in test outpu
 5. Decide whether an assigned rider may receive customer name/phone, which address components they may see, and when they become visible.
 6. Confirm the shared status endpoint's stale-update behavior against UTH-3; the implementation now requires `expectedStatus` and performs a conditional update.
 7. Confirm whether customer cancellation remains pending-only or must also enforce the architecture's cancellation time window.
-8. Confirm the condition for `delivered` versus COD collection. The shared schema permits the transition; architecture says collection is required; UTH-1 says COD is recorded separately.
+8. KIR must provide the rider COD-collection API/contract and its payment-record semantics. Delivery completion now rejects orders whose canonical payment status is not `collected`; collection, partial/over-collection, corrections and reconciliation remain outside SUB-1.
 9. Confirm rider eligibility and whether availability/zone filters apply to the available-order list.
 10. Confirm repeat accept/reject and repeated status-update response behavior.
 

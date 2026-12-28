@@ -553,7 +553,7 @@ test('reassignment preserves status, checks the expected rider and audits the re
   assert.strictEqual(String((await OrderModel.findById(order._id))?.riderId), String(replacementRider._id));
 });
 
-test('rider status update is owner- and expected-status-checked without collecting COD', async () => {
+test('rider status update requires recorded COD collection before delivery completion', async () => {
   const rider = await createRider();
   const otherRider = await createRider();
   const order = await createStoredOrder(OrderStatus.OUT_FOR_DELIVERY, rider._id);
@@ -578,6 +578,26 @@ test('rider status update is owner- and expected-status-checked without collecti
   }, tokenFor(rider));
   assert.strictEqual(invalidTransition.status, 409);
 
+  const unpaidDelivery = await request(endpoint, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, tokenFor(rider));
+  assert.strictEqual(unpaidDelivery.status, 409);
+  const stillInProgress = await OrderModel.findById(order._id);
+  assert.strictEqual(stillInProgress?.status, OrderStatus.OUT_FOR_DELIVERY);
+  assert.strictEqual(stillInProgress?.payment.status, PaymentStatus.UNPAID);
+  assert.strictEqual(stillInProgress?.payment.amountCollected, null);
+
+  await OrderModel.updateOne(
+    { _id: order._id },
+    {
+      $set: {
+        'payment.status': PaymentStatus.COLLECTED,
+        'payment.amountCollected': order.payment.expected,
+        'payment.collectedAt': new Date(),
+      },
+    },
+  );
   const delivered = await request(endpoint, {
     method: 'PATCH',
     body: JSON.stringify(input),
@@ -585,8 +605,8 @@ test('rider status update is owner- and expected-status-checked without collecti
   assert.strictEqual(delivered.status, 200);
   const updated = await OrderModel.findById(order._id);
   assert.strictEqual(updated?.status, OrderStatus.DELIVERED);
-  assert.strictEqual(updated?.payment.status, 'unpaid');
-  assert.strictEqual(updated?.payment.amountCollected, null);
+  assert.strictEqual(updated?.payment.status, PaymentStatus.COLLECTED);
+  assert.strictEqual(updated?.payment.amountCollected, order.payment.expected);
   assert.strictEqual(updated?.statusHistory.at(-1)?.status, OrderStatus.DELIVERED);
 
   const stale = await request(endpoint, {
