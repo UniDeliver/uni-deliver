@@ -18,6 +18,7 @@ const testFiles = [
   'src/test/admin-orders.api.test.ts',
   'src/test/reports.api.test.ts',
   'src/test/feedback.api.test.ts',
+  'src/test/sar3-profile-browsing.api.test.ts',
 ];
 
 const tsxCli = path.resolve(process.cwd(), 'node_modules/tsx/dist/cli.mjs');

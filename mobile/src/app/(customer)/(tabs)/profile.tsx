@@ -55,6 +55,12 @@ export default function CustomerProfileScreen() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [spotsOpen, setSpotsOpen] = useState(false);
 
+  // Add saved address form state
+  const [addrLabel, setAddrLabel] = useState('');
+  const [addrLine1, setAddrLine1] = useState('');
+  const [addrInstructions, setAddrInstructions] = useState('');
+  const [addrError, setAddrError] = useState<string | null>(null);
+
   // Edit profile form state
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -145,6 +151,52 @@ export default function CustomerProfileScreen() {
       setSpotsOpen(false);
     } catch {
       setSpotsOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddSavedAddress = async () => {
+    setAddrError(null);
+    if (addrLabel.trim().length < 2 || addrLine1.trim().length < 3) {
+      setAddrError('Enter a label (e.g. Hostel B) and room/building details.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await authApi.addAddress({
+        label: addrLabel.trim(),
+        addressLine1: addrLine1.trim(),
+        instructions: addrInstructions.trim() || undefined,
+        isDefault: (user?.addresses?.length ?? 0) === 0,
+      });
+      await refreshUser();
+      setAddrLabel('');
+      setAddrLine1('');
+      setAddrInstructions('');
+      setStatusMsg('Saved campus address added.');
+    } catch (err: any) {
+      setAddrError(err?.message ?? 'Could not save address.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSetDefaultAddress = async (addressId: string) => {
+    setSaving(true);
+    try {
+      await authApi.updateAddress(addressId, { isDefault: true });
+      await refreshUser();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteAddress = async (addressId: string) => {
+    setSaving(true);
+    try {
+      await authApi.deleteAddress(addressId);
+      await refreshUser();
     } finally {
       setSaving(false);
     }
@@ -288,6 +340,7 @@ export default function CustomerProfileScreen() {
                 <Text style={styles.menuTitle}>Saved Campus Spots</Text>
                 <Text style={styles.menuSub} numberOfLines={1}>
                   {activeDropOffLabel}
+                  {(user?.addresses?.length ?? 0) > 0 ? ` • ${user?.addresses?.length} saved` : ''}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={17} color={Brand.inkMuted} />
@@ -424,39 +477,120 @@ export default function CustomerProfileScreen() {
         </Pressable>
       </Modal>
 
-      {/* Saved Campus Spots Modal */}
+      {/* Saved Campus Spots & Addresses Modal */}
       <Modal visible={spotsOpen} transparent animationType="fade" onRequestClose={() => setSpotsOpen(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setSpotsOpen(false)}>
           <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
-            <Text style={styles.modalTitle}>Saved Campus Spots</Text>
-            <Text style={styles.modalSub}>Choose your default campus drop-off point.</Text>
+            <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 12 }}>
+                <Text style={styles.modalTitle}>Saved Campus Spots</Text>
+                <Text style={styles.modalSub}>
+                  Save hostel, building, and room delivery instructions or pick your default campus hub.
+                </Text>
 
-            <View style={styles.spotList}>
-              {DROP_OFF_POINTS.map(point => {
-                const isSelected = user?.dropOffPoint === point.id;
-                return (
+                {(user?.addresses?.length ?? 0) > 0 && (
+                  <View style={styles.spotList}>
+                    <Text style={styles.fieldLabel}>YOUR SAVED ADDRESSES</Text>
+                    {user!.addresses!.map(addr => {
+                      const addrId = addr._id ?? addr.id ?? addr.label;
+                      return (
+                        <View
+                          key={addrId}
+                          style={[styles.savedAddrCard, addr.isDefault && styles.spotRowActive]}
+                        >
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={styles.spotRowTextActive}>
+                              {addr.label} {addr.isDefault ? '• Default' : ''}
+                            </Text>
+                            <Text style={styles.modalSub}>{addr.addressLine1}</Text>
+                            {addr.instructions ? (
+                              <Text style={styles.addrInstrText}>“{addr.instructions}”</Text>
+                            ) : null}
+                          </View>
+                          <View style={styles.savedAddrActions}>
+                            {!addr.isDefault && (
+                              <TouchableOpacity
+                                disabled={saving}
+                                onPress={() => void handleSetDefaultAddress(addrId)}
+                              >
+                                <Ionicons name="star-outline" size={18} color={Brand.green} />
+                              </TouchableOpacity>
+                            )}
+                            <TouchableOpacity
+                              disabled={saving}
+                              onPress={() => void handleDeleteAddress(addrId)}
+                            >
+                              <Ionicons name="trash-outline" size={18} color={Brand.danger} />
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+
+                <View style={styles.addAddrBox}>
+                  <Text style={styles.fieldLabel}>ADD NEW HOSTEL / ROOM SPOT</Text>
+                  {addrError ? <Text style={styles.errorText}>{addrError}</Text> : null}
+                  <TextInput
+                    style={styles.input}
+                    value={addrLabel}
+                    onChangeText={setAddrLabel}
+                    placeholder="Label (e.g. Hostel B, IT Lab)"
+                    placeholderTextColor={Brand.inkMuted}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={addrLine1}
+                    onChangeText={setAddrLine1}
+                    placeholder="Hostel / Building / Room (e.g. Hostel B, Room 204)"
+                    placeholderTextColor={Brand.inkMuted}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={addrInstructions}
+                    onChangeText={setAddrInstructions}
+                    placeholder="Delivery instructions (e.g. Call at main gate)"
+                    placeholderTextColor={Brand.inkMuted}
+                  />
                   <TouchableOpacity
-                    key={point.id}
-                    style={[styles.spotRow, isSelected && styles.spotRowActive]}
+                    style={[styles.saveBtn, { alignItems: 'center' }, saving && styles.btnDisabled]}
                     disabled={saving}
-                    onPress={() => handleQuickSelectSpot(point.id)}
+                    onPress={() => void handleAddSavedAddress()}
                   >
-                    <Ionicons
-                      name={isSelected ? 'radio-button-on' : 'radio-button-off'}
-                      size={18}
-                      color={isSelected ? Brand.green : Brand.inkMuted}
-                    />
-                    <Text style={[styles.spotRowText, isSelected && styles.spotRowTextActive]}>
-                      {point.label}
-                    </Text>
+                    <Text style={styles.saveBtnText}>{saving ? 'Saving…' : '+ Save Address'}</Text>
                   </TouchableOpacity>
-                );
-              })}
-            </View>
+                </View>
 
-            <TouchableOpacity style={styles.cancelBtnFull} onPress={() => setSpotsOpen(false)}>
-              <Text style={styles.cancelBtnText}>Close</Text>
-            </TouchableOpacity>
+                <Text style={styles.fieldLabel}>PRIMARY CAMPUS DROP-OFF POINT</Text>
+                <View style={styles.spotList}>
+                  {DROP_OFF_POINTS.map(point => {
+                    const isSelected = user?.dropOffPoint === point.id;
+                    return (
+                      <TouchableOpacity
+                        key={point.id}
+                        style={[styles.spotRow, isSelected && styles.spotRowActive]}
+                        disabled={saving}
+                        onPress={() => handleQuickSelectSpot(point.id)}
+                      >
+                        <Ionicons
+                          name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                          size={18}
+                          color={isSelected ? Brand.green : Brand.inkMuted}
+                        />
+                        <Text style={[styles.spotRowText, isSelected && styles.spotRowTextActive]}>
+                          {point.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <TouchableOpacity style={styles.cancelBtnFull} onPress={() => setSpotsOpen(false)}>
+                  <Text style={styles.cancelBtnText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </Pressable>
         </Pressable>
       </Modal>
@@ -883,5 +1017,30 @@ const styles = StyleSheet.create({
   spotRowTextActive: {
     fontFamily: Font.bold,
     color: Brand.green,
+  },
+  savedAddrCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: Brand.cream,
+    borderWidth: 1,
+    borderColor: Brand.border,
+  },
+  savedAddrActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  addrInstrText: {
+    fontFamily: Font.regular,
+    fontSize: 12,
+    color: Brand.inkMuted,
+    fontStyle: 'italic',
+  },
+  addAddrBox: {
+    gap: 8,
+    paddingTop: 4,
   },
 });
