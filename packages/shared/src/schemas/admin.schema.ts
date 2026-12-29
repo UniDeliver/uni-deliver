@@ -78,10 +78,45 @@ export const adminOrderListQuerySchema = z
   });
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
 
+/** GET /admin/riders; `available` is a query-string boolean. */
+export const adminRiderListQuerySchema = z
+  .object({
+    available: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
+  })
+  .strict();
+export type AdminRiderListQuery = z.infer<typeof adminRiderListQuerySchema>;
+
+const assignmentStatusSchema = z.enum([OrderStatus.ACCEPTED, OrderStatus.PREPARING]);
+
+/** PATCH /admin/orders/:id/assign; reassignment has stale-rider protection. */
+export const adminAssignOrderSchema = z.discriminatedUnion('expectedStatus', [
+  z
+    .object({
+      riderId: objectIdSchema,
+      expectedStatus: z.literal(OrderStatus.PENDING),
+    })
+    .strict(),
+  z
+    .object({
+      riderId: objectIdSchema,
+      expectedStatus: assignmentStatusSchema,
+      expectedRiderId: objectIdSchema,
+      reason: z.string().trim().min(3).max(240),
+    })
+    .strict(),
+]);
+export type AdminAssignOrderInput = z.infer<typeof adminAssignOrderSchema>;
+
 export interface PageMeta {
   page: number;
   limit: number;
   total: number;
+}
+
+export interface AdminRiderDto {
+  id: string;
+  name: string;
+  activeDeliveries: number;
 }
 
 /** One row of the admin order list. Money in LKR cents, instants as ISO strings. */

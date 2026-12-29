@@ -1,7 +1,8 @@
+
 import {
   Request,
   Response,
-  NextFunction,
+  RequestHandler,
 } from 'express';
 
 import {
@@ -14,55 +15,243 @@ import {
   updateMenuItemSchema,
   menuItemParamsSchema,
   menuItemAvailabilitySchema,
+  categoryParamsSchema,
+  createCategorySchema,
+  updateCategorySchema,
 } from '@unideliver/shared';
 
-import * as restaurantService
-  from './restaurant.service';
+import type { IUser } from '../../models/user.model';
+import type { IRestaurant } from '../../models/restaurant.model';
+import type { IMenuItem } from '../../models/menu-item.model';
+
+import { AuditService } from '../audit/audit.service';
+
+import * as restaurantService from './restaurant.service';
 
 // ==========================================
 // SHARED ERROR RESPONSES
 // ==========================================
 
-const validationError = (
+const errorResponse = (
   res: Response,
-  details: unknown
+  status: number,
+  code: string,
+  message: string,
+  details: unknown = null
 ) => {
-  return res.status(422).json({
+  return res.status(status).json({
     error: {
-      code: 'VALIDATION_ERROR',
-      message: 'Invalid request data',
+      code,
+      message,
       details,
     },
   });
 };
 
+const validationError = (
+  res: Response,
+  details: unknown
+) => {
+  return errorResponse(
+    res,
+    422,
+    'VALIDATION_ERROR',
+    'Invalid request data',
+    details
+  );
+};
+
 const notFound = (res: Response) => {
-  return res.status(404).json({
-    error: {
-      code: 'NOT_FOUND',
-      message: 'Restaurant not found',
-      details: null,
-    },
-  });
+  return errorResponse(
+    res,
+    404,
+    'NOT_FOUND',
+    'Restaurant not found'
+  );
 };
 
 const menuItemNotFound = (res: Response) => {
-  return res.status(404).json({
-    error: {
-      code: 'NOT_FOUND',
-      message: 'Menu item not found',
-      details: null,
-    },
-  });
+  return errorResponse(
+    res,
+    404,
+    'NOT_FOUND',
+    'Menu item not found'
+  );
 };
 
 const invalidCategory = (res: Response) => {
-  return res.status(422).json({
-    error: {
-      code: 'VALIDATION_ERROR',
-      message: 'Category does not belong to this restaurant',
-      details: null,
-    },
+  return errorResponse(
+    res,
+    422,
+    'VALIDATION_ERROR',
+    'Category does not belong to this restaurant'
+  );
+};
+
+const categoryError = (
+  res: Response,
+  status: string
+) => {
+
+  switch (status) {
+
+    case 'restaurant_not_found':
+      return notFound(res);
+
+    case 'category_not_found':
+      return errorResponse(
+        res,
+        404,
+        'NOT_FOUND',
+        'Category not found'
+      );
+
+    case 'duplicate_category':
+      return errorResponse(
+        res,
+        409,
+        'CATEGORY_ALREADY_EXISTS',
+        'Category already exists'
+      );
+
+    case 'category_in_use':
+      return errorResponse(
+        res,
+        409,
+        'CATEGORY_IN_USE',
+        'Reassign menu items before renaming or deleting this category'
+      );
+
+    case 'category_conflict':
+      return errorResponse(
+        res,
+        409,
+        'CATEGORY_CONFLICT',
+        'Categories have changed. Refresh and try again'
+      );
+
+    default:
+      return errorResponse(
+        res,
+        500,
+        'INTERNAL',
+        'Unable to manage category'
+      );
+  }
+};
+
+// ==========================================
+// HANDLER HELPERS
+// ==========================================
+
+// Forward asynchronous errors to errorHandler
+const handle = (
+  fn: (req: Request, res: Response) => Promise<unknown>
+): RequestHandler => {
+
+  return (req, res, next) => {
+    void fn(req, res).catch(next);
+  };
+};
+
+// Require an authenticated actor for audited operations.
+// Admin role authorization remains in admin-restaurant.routes.ts.
+const adminMutation = (
+  fn: (
+    req: Request,
+    res: Response,
+    actor: IUser
+  ) => Promise<unknown>
+): RequestHandler => {
+
+  return handle(async (req, res) => {
+
+    if (!req.user) {
+      return errorResponse(
+        res,
+        401,
+        'UNAUTHENTICATED',
+        'Authentication required'
+      );
+    }
+
+    return fn(req, res, req.user);
+  });
+};
+
+// ==========================================
+// AUDIT HELPERS
+// ==========================================
+
+// Select only relevant, non-secret fields
+const restaurantSnapshot = (
+  restaurant: Pick<
+    IRestaurant,
+    'name' |
+    'phone' |
+    'address' |
+    'area' |
+    'categories' |
+    'imageUrl' |
+    'imagePublicId' |
+    'isActive' |
+    'isOpen' |
+    'sortOrder'
+  >
+): Record<string, unknown> => ({
+  name: restaurant.name,
+  phone: restaurant.phone,
+  address: restaurant.address,
+  area: restaurant.area,
+  categories: [...restaurant.categories],
+  imageUrl: restaurant.imageUrl,
+  imagePublicId: restaurant.imagePublicId,
+  isActive: restaurant.isActive,
+  isOpen: restaurant.isOpen,
+  sortOrder: restaurant.sortOrder,
+});
+
+const menuItemSnapshot = (
+  item: Pick<
+    IMenuItem,
+    'restaurantId' |
+    'name' |
+    'description' |
+    'category' |
+    'price' |
+    'imageUrl' |
+    'imagePublicId' |
+    'isAvailable'
+  >
+): Record<string, unknown> => ({
+  restaurantId: String(item.restaurantId),
+  name: item.name,
+  description: item.description,
+  category: item.category,
+  price: item.price,
+  imageUrl: item.imageUrl,
+  imagePublicId: item.imagePublicId,
+  isAvailable: item.isAvailable,
+});
+
+const recordAudit = async (
+  req: Request,
+  actor: IUser,
+  action: string,
+  entity: string,
+  entityId: string,
+  before?: Record<string, unknown>,
+  after?: Record<string, unknown>
+) => {
+
+  await AuditService.record({
+    actor,
+    action,
+    entity,
+    entityId,
+    before,
+    after,
+    ip: req.ip,
   });
 };
 
@@ -70,61 +259,36 @@ const invalidCategory = (res: Response) => {
 // CUSTOMER CATALOGUE CONTROLLERS
 // ==========================================
 
-// GET /restaurants
-export const getRestaurants = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getRestaurants = handle(
+  async (req, res) => {
 
     const result =
       restaurantQuerySchema.safeParse(req.query);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const { page, limit } = result.data;
 
     const { restaurants, total } =
-      await restaurantService.getRestaurants(
-        result.data
-      );
+      await restaurantService.getRestaurants(result.data);
 
     return res.status(200).json({
       data: restaurants,
-      meta: {
-        page,
-        limit,
-        total,
-      },
+      meta: { page, limit, total },
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// GET /restaurants/:id
-export const getRestaurantById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getRestaurantById = handle(
+  async (req, res) => {
 
     const result =
       restaurantIdSchema.safeParse(req.params);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const restaurant =
@@ -139,28 +303,17 @@ export const getRestaurantById = async (
     return res.status(200).json({
       data: restaurant,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// GET /restaurants/:id/menu
-export const getRestaurantMenu = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getRestaurantMenu = handle(
+  async (req, res) => {
 
     const result =
       restaurantIdSchema.safeParse(req.params);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const menu =
@@ -175,32 +328,21 @@ export const getRestaurantMenu = async (
     return res.status(200).json({
       data: menu,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
 // ==========================================
 // ADMIN RESTAURANT CRUD CONTROLLERS
 // ==========================================
 
-// GET /admin/restaurants
-export const getAllRestaurants = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getAllRestaurants = handle(
+  async (req, res) => {
 
     const result =
       restaurantQuerySchema.safeParse(req.query);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const { page, limit } = result.data;
@@ -212,34 +354,19 @@ export const getAllRestaurants = async (
 
     return res.status(200).json({
       data: restaurants,
-      meta: {
-        page,
-        limit,
-        total,
-      },
+      meta: { page, limit, total },
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// GET /admin/restaurants/:id
-export const getAdminRestaurantById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getAdminRestaurantById = handle(
+  async (req, res) => {
 
     const result =
       restaurantIdSchema.safeParse(req.params);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const restaurant =
@@ -254,28 +381,18 @@ export const getAdminRestaurantById = async (
     return res.status(200).json({
       data: restaurant,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// POST /admin/restaurants
-export const createRestaurant = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Create restaurant with audit logging
+export const createRestaurant = adminMutation(
+  async (req, res, actor) => {
 
     const result =
       createRestaurantSchema.safeParse(req.body);
 
     if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+      return validationError(res, result.error.issues);
     }
 
     const restaurant =
@@ -283,22 +400,25 @@ export const createRestaurant = async (
         result.data
       );
 
+    await recordAudit(
+      req,
+      actor,
+      'restaurant.create',
+      'restaurant',
+      String(restaurant._id),
+      undefined,
+      restaurantSnapshot(restaurant)
+    );
+
     return res.status(201).json({
       data: restaurant,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// PATCH /admin/restaurants/:id
-export const updateRestaurant = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Update restaurant with audit logging
+export const updateRestaurant = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       restaurantIdSchema.safeParse(req.params);
@@ -307,22 +427,25 @@ export const updateRestaurant = async (
       updateRestaurantSchema.safeParse(req.body);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     if (!body.success) {
-      return validationError(
-        res,
-        body.error.issues
-      );
+      return validationError(res, body.error.issues);
+    }
+
+    const id = params.data.id;
+
+    const before =
+      await restaurantService.getAdminRestaurantById(id);
+
+    if (!before) {
+      return notFound(res);
     }
 
     const restaurant =
       await restaurantService.updateRestaurant(
-        params.data.id,
+        id,
         body.data
       );
 
@@ -330,137 +453,143 @@ export const updateRestaurant = async (
       return notFound(res);
     }
 
+    const action =
+      !before.isActive && restaurant.isActive
+        ? 'restaurant.reactivate'
+        : before.isActive && !restaurant.isActive
+          ? 'restaurant.deactivate'
+          : 'restaurant.update';
+
+    await recordAudit(
+      req,
+      actor,
+      action,
+      'restaurant',
+      id,
+      restaurantSnapshot(before),
+      restaurantSnapshot(restaurant)
+    );
+
     return res.status(200).json({
       data: restaurant,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// DELETE /admin/restaurants/:id
-export const deactivateRestaurant = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Soft deactivate restaurant with audit logging
+export const deactivateRestaurant = adminMutation(
+  async (req, res, actor) => {
 
-    const result =
+    const params =
       restaurantIdSchema.safeParse(req.params);
 
-    if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues
-      );
+    if (!params.success) {
+      return validationError(res, params.error.issues);
+    }
+
+    const id = params.data.id;
+
+    const before =
+      await restaurantService.getAdminRestaurantById(id);
+
+    if (!before) {
+      return notFound(res);
     }
 
     const restaurant =
-      await restaurantService.deactivateRestaurant(
-        result.data.id
-      );
+      await restaurantService.deactivateRestaurant(id);
 
     if (!restaurant) {
       return notFound(res);
     }
 
+    await recordAudit(
+      req,
+      actor,
+      'restaurant.deactivate',
+      'restaurant',
+      id,
+      restaurantSnapshot(before),
+      restaurantSnapshot(restaurant)
+    );
+
     return res.status(200).json({
       data: restaurant,
       message: 'Restaurant deactivated successfully',
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// PATCH /admin/restaurants/:id/availability
-export const updateAvailability = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Open/close restaurant with audit logging
+export const updateAvailability = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       restaurantIdSchema.safeParse(req.params);
 
     const body =
-      restaurantAvailabilitySchema.safeParse(
-        req.body
-      );
+      restaurantAvailabilitySchema.safeParse(req.body);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     if (!body.success) {
-      return validationError(
-        res,
-        body.error.issues
-      );
+      return validationError(res, body.error.issues);
+    }
+
+    const id = params.data.id;
+
+    const before =
+      await restaurantService.getAdminRestaurantById(id);
+
+    if (!before) {
+      return notFound(res);
     }
 
     const restaurant =
       await restaurantService.updateAvailability(
-        params.data.id,
+        id,
         body.data.isOpen
       );
 
     if (!restaurant) {
-
-      const existing =
-        await restaurantService.getAdminRestaurantById(
-          params.data.id
-        );
-
-      if (!existing) {
-        return notFound(res);
-      }
-
-      return res.status(409).json({
-        error: {
-          code: 'RESTAURANT_UNAVAILABLE',
-          message: 'Inactive restaurant cannot be opened',
-          details: null,
-        },
-      });
+      return errorResponse(
+        res,
+        409,
+        'RESTAURANT_UNAVAILABLE',
+        'Inactive restaurant cannot be opened'
+      );
     }
+
+    await recordAudit(
+      req,
+      actor,
+      'restaurant.availability.update',
+      'restaurant',
+      id,
+      { isOpen: before.isOpen },
+      { isOpen: restaurant.isOpen }
+    );
 
     return res.status(200).json({
       data: restaurant,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
 // ==========================================
 // ADMIN MENU ITEM CRUD CONTROLLERS
 // ==========================================
 
-// GET all menu items
-export const getAllMenuItems = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getAllMenuItems = handle(
+  async (req, res) => {
 
     const params =
       restaurantIdSchema.safeParse(req.params);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     const items =
@@ -475,28 +604,17 @@ export const getAllMenuItems = async (
     return res.status(200).json({
       data: items,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// GET menu item by ID
-export const getMenuItemById = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+export const getMenuItemById = handle(
+  async (req, res) => {
 
     const params =
       menuItemParamsSchema.safeParse(req.params);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     const { id, itemId } = params.data;
@@ -514,19 +632,12 @@ export const getMenuItemById = async (
     return res.status(200).json({
       data: item,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// POST create menu item
-export const createMenuItem = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Create menu item with audit logging
+export const createMenuItem = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       restaurantIdSchema.safeParse(req.params);
@@ -535,17 +646,11 @@ export const createMenuItem = async (
       createMenuItemSchema.safeParse(req.body);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     if (!body.success) {
-      return validationError(
-        res,
-        body.error.issues
-      );
+      return validationError(res, body.error.issues);
     }
 
     const result =
@@ -562,22 +667,25 @@ export const createMenuItem = async (
       return invalidCategory(res);
     }
 
+    await recordAudit(
+      req,
+      actor,
+      'menu_item.create',
+      'menu_item',
+      String(result.item._id),
+      undefined,
+      menuItemSnapshot(result.item)
+    );
+
     return res.status(201).json({
       data: result.item,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// PATCH update menu item
-export const updateMenuItem = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Update menu item with audit logging
+export const updateMenuItem = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       menuItemParamsSchema.safeParse(req.params);
@@ -586,20 +694,24 @@ export const updateMenuItem = async (
       updateMenuItemSchema.safeParse(req.body);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     if (!body.success) {
-      return validationError(
-        res,
-        body.error.issues
-      );
+      return validationError(res, body.error.issues);
     }
 
     const { id, itemId } = params.data;
+
+    const before =
+      await restaurantService.getMenuItemById(
+        id,
+        itemId
+      );
+
+    if (!before) {
+      return menuItemNotFound(res);
+    }
 
     const result =
       await restaurantService.updateMenuItem(
@@ -620,34 +732,49 @@ export const updateMenuItem = async (
       return menuItemNotFound(res);
     }
 
+    const action =
+      before.price !== result.item.price
+        ? 'menu_item.price.update'
+        : 'menu_item.update';
+
+    await recordAudit(
+      req,
+      actor,
+      action,
+      'menu_item',
+      itemId,
+      menuItemSnapshot(before),
+      menuItemSnapshot(result.item)
+    );
+
     return res.status(200).json({
       data: result.item,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// DELETE soft deactivate menu item
-export const deactivateMenuItem = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Soft deactivate menu item with audit logging
+export const deactivateMenuItem = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       menuItemParamsSchema.safeParse(req.params);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     const { id, itemId } = params.data;
+
+    const before =
+      await restaurantService.getMenuItemById(
+        id,
+        itemId
+      );
+
+    if (!before) {
+      return menuItemNotFound(res);
+    }
 
     const item =
       await restaurantService.deactivateMenuItem(
@@ -659,47 +786,52 @@ export const deactivateMenuItem = async (
       return menuItemNotFound(res);
     }
 
+    await recordAudit(
+      req,
+      actor,
+      'menu_item.deactivate',
+      'menu_item',
+      itemId,
+      menuItemSnapshot(before),
+      menuItemSnapshot(item)
+    );
+
     return res.status(200).json({
       data: item,
       message: 'Menu item deactivated successfully',
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
 
-// PATCH menu item availability
-export const updateMenuItemAvailability = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
+// Change menu availability with audit logging
+export const updateMenuItemAvailability = adminMutation(
+  async (req, res, actor) => {
 
     const params =
       menuItemParamsSchema.safeParse(req.params);
 
     const body =
-      menuItemAvailabilitySchema.safeParse(
-        req.body
-      );
+      menuItemAvailabilitySchema.safeParse(req.body);
 
     if (!params.success) {
-      return validationError(
-        res,
-        params.error.issues
-      );
+      return validationError(res, params.error.issues);
     }
 
     if (!body.success) {
-      return validationError(
-        res,
-        body.error.issues
-      );
+      return validationError(res, body.error.issues);
     }
 
     const { id, itemId } = params.data;
+
+    const before =
+      await restaurantService.getMenuItemById(
+        id,
+        itemId
+      );
+
+    if (!before) {
+      return menuItemNotFound(res);
+    }
 
     const item =
       await restaurantService.updateMenuItemAvailability(
@@ -712,11 +844,225 @@ export const updateMenuItemAvailability = async (
       return menuItemNotFound(res);
     }
 
+    await recordAudit(
+      req,
+      actor,
+      'menu_item.availability.update',
+      'menu_item',
+      itemId,
+      {
+        restaurantId: id,
+        isAvailable: before.isAvailable,
+      },
+      {
+        restaurantId: id,
+        isAvailable: item.isAvailable,
+      }
+    );
+
     return res.status(200).json({
       data: item,
     });
-
-  } catch (error) {
-    next(error);
   }
-};
+);
+
+// ==========================================
+// ADMIN CATEGORY MANAGEMENT CONTROLLERS
+// ==========================================
+
+export const getCategories = handle(
+  async (req, res) => {
+
+    const params =
+      restaurantIdSchema.safeParse(req.params);
+
+    if (!params.success) {
+      return validationError(res, params.error.issues);
+    }
+
+    const categories =
+      await restaurantService.getCategories(
+        params.data.id
+      );
+
+    if (categories === null) {
+      return notFound(res);
+    }
+
+    return res.status(200).json({
+      data: categories,
+    });
+  }
+);
+
+// Add category with audit logging
+export const addCategory = adminMutation(
+  async (req, res, actor) => {
+
+    const params =
+      restaurantIdSchema.safeParse(req.params);
+
+    const body =
+      createCategorySchema.safeParse(req.body);
+
+    if (!params.success) {
+      return validationError(res, params.error.issues);
+    }
+
+    if (!body.success) {
+      return validationError(res, body.error.issues);
+    }
+
+    const id = params.data.id;
+
+    const before =
+      await restaurantService.getCategories(id);
+
+    if (before === null) {
+      return notFound(res);
+    }
+
+    const result =
+      await restaurantService.addCategory(
+        id,
+        body.data.name
+      );
+
+    if (result.status !== 'success') {
+      return categoryError(res, result.status);
+    }
+
+    await recordAudit(
+      req,
+      actor,
+      'category.create',
+      'restaurant',
+      id,
+      {
+        categories: before,
+      },
+      {
+        addedCategory: body.data.name,
+        categories: result.categories,
+      }
+    );
+
+    return res.status(201).json({
+      data: result.categories,
+      message: 'Category added successfully',
+    });
+  }
+);
+
+// Rename category with audit logging
+export const renameCategory = adminMutation(
+  async (req, res, actor) => {
+
+    const params =
+      categoryParamsSchema.safeParse(req.params);
+
+    const body =
+      updateCategorySchema.safeParse(req.body);
+
+    if (!params.success) {
+      return validationError(res, params.error.issues);
+    }
+
+    if (!body.success) {
+      return validationError(res, body.error.issues);
+    }
+
+    const { id, category } = params.data;
+
+    const before =
+      await restaurantService.getCategories(id);
+
+    if (before === null) {
+      return notFound(res);
+    }
+
+    const result =
+      await restaurantService.renameCategory(
+        id,
+        category,
+        body.data.name
+      );
+
+    if (result.status !== 'success') {
+      return categoryError(res, result.status);
+    }
+
+    await recordAudit(
+      req,
+      actor,
+      'category.update',
+      'restaurant',
+      id,
+      {
+        category,
+        categories: before,
+      },
+      {
+        category: body.data.name,
+        categories: result.categories,
+      }
+    );
+
+    return res.status(200).json({
+      data: result.categories,
+      message: 'Category renamed successfully',
+    });
+  }
+);
+
+// Delete category with audit logging
+export const deleteCategory = adminMutation(
+  async (req, res, actor) => {
+
+    const params =
+      categoryParamsSchema.safeParse(req.params);
+
+    if (!params.success) {
+      return validationError(res, params.error.issues);
+    }
+
+    const { id, category } = params.data;
+
+    const before =
+      await restaurantService.getCategories(id);
+
+    if (before === null) {
+      return notFound(res);
+    }
+
+    const result =
+      await restaurantService.deleteCategory(
+        id,
+        category
+      );
+
+    if (result.status !== 'success') {
+      return categoryError(res, result.status);
+    }
+
+    await recordAudit(
+      req,
+      actor,
+      'category.delete',
+      'restaurant',
+      id,
+      {
+        category,
+        categories: before,
+      },
+      {
+        categories: result.categories,
+      }
+    );
+
+    return res.status(200).json({
+      data: result.categories,
+      message: 'Category deleted successfully',
+    });
+  }
+);

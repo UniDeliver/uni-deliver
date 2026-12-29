@@ -7,6 +7,7 @@ export interface IMenuItem extends Document {
   category: string;
   price: number;
   imageUrl?: string;
+  imagePublicId?: string;
   isAvailable: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -43,6 +44,10 @@ const MenuItemSchema = new Schema<IMenuItem>(
       },
     },
     imageUrl: {
+      type: String,
+      trim: true,
+    },
+    imagePublicId: {
       type: String,
       trim: true,
     },

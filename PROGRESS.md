@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-csv-export` · **Latest commit:** `4330a58`
+> **Last updated:** 2026-12-29 by R. Kirisshoban · **Branch:** `feature/KIR-1-fee-calculation-contract`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -54,7 +54,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | 🟨 SAR-3 | ⬜ SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
-| R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
+| R. Kirisshoban | Delivery Agent | 🟨 KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
 | M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
@@ -481,13 +481,13 @@ Prerequisites: SUB-5; gate R1
 
 ### R. Kirisshoban · Reviewer: H.M.C.B. Subasinghe
 
-#### KIR-1 Fees, COD, notifications and earnings contracts · Week 7 · 10 units · ⬜ Backlog
+#### KIR-1 Fees, COD, notifications and earnings contracts · Week 7 · 10 units · 🟨 In Progress
 
 Prerequisites: none
 
 **Work steps**
-- [ ] Fee calculation using Dilrukshi's zone/rule config; COD records, invoice summaries, rider history
-- [ ] Integer minor-unit amounts; preserve order snapshots
+- [ ] Fee calculation using Dilrukshi's zone/rule config; COD records, invoice summaries, rider history (fee calculation contract drafted in `docs/payments/KIR-1-fee-calculation-contract.md` and `packages/shared/src/schemas/fee.schema.ts`, verified with `fee-contract.unit.test.ts` — 7 passed; COD/invoice/history contracts pending)
+- [x] Integer minor-unit amounts; preserve order snapshots (specified in `docs/payments/KIR-1-fee-calculation-contract.md` and enforced in `packages/shared/src/schemas/fee.schema.ts`, `fee-contract.unit.test.ts`)
 - [ ] Duplicate-collection protection; privileged audited correction interface for Sharupan
 - [ ] FCM/Socket.IO events and recipient authorization (draft in `architecture.md` §10)
 - [ ] Confirm rider earnings semantics (collected food cash is not rider income)
@@ -827,7 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
-| 2026-12-27 | M. Sharupan | SHA-3 on `feature/SHA-3-report-csv-export` (built on `feature/SHA-3-report-feedback-api-tests`): Export CSV for the daily and rider reports through `GET /admin/reports/export`. Admin only, audited as `report.export`, no customer data. Checked in a browser against the real API. `npm test`: 54 passed. |
+| 2026-12-29 | R. Kirisshoban | KIR-1 moved to In Progress on `feature/KIR-1-fee-calculation-contract`: published fee calculation contract (`docs/payments/KIR-1-fee-calculation-contract.md`) aligned with Stitch project `15844911321149223708` and Dilrukshi's `settings` model, added shared Zod schemas and pure fee/earnings calculator (`packages/shared/src/schemas/fee.schema.ts`), and added unit tests (`backend/src/test/fee-contract.unit.test.ts`, 7 passed). Open: zoneId fallback mapping (`order.adapters.ts`), `DeliveryFeeAdapter` input, and rider earnings percentage confirmation. |
 | 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
 | 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |
 | 2026-12-27 | M. Sharupan | SHA-2 on `feature/SHA-2-order-actions-reconciliation`: Assign/Reassign now choose a rider; Unassign removed (not allowed by `ORDER_TRANSITIONS`); new `/reconciliation` screen and correction form on **sample data**, with proposed payment types and tested reconciliation rules in `packages/shared`. Order buttons are still off. Adds a sidebar link, so it **needs Dilrukshi's review**. Needs agreement: rider list and `expectedRiderId` (Subasinghe), status request body (Uthkarsha), payment fields and state rules (Kirisshoban). `npm test`: 37 passed. |

@@ -101,7 +101,7 @@ npm install
 
 Create the env files listed below. The full list of variables is in `docs/architecture.md` §14.
 
-**`apps/api/.env`**
+**`backend/.env`**
 
 ```
 NODE_ENV=development
