@@ -13,6 +13,7 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:8081,http://localhost:19006'),
   DEV_AUTH_BYPASS: z.string().optional().transform(val => val === 'true'),
   JWT_SECRET: z.string().min(16).optional(),
+  PUSH_PROVIDER: z.enum(['noop', 'memory', 'expo', 'fcm']).default('noop'),
 });
 
 const parsed = envSchema.safeParse(process.env);
