@@ -5,6 +5,7 @@ import {
   ReportOrderRecord,
   computeDailyBreakdown,
   computeLiveSnapshot,
+  computePlacedByHour,
   computeReportSummary,
   formatLkr,
   localRangeUtc,
@@ -108,6 +109,20 @@ test('worked example 2026-12-07: volume', () => {
   assert.strictEqual(day.volume.cancelled, 1);
   assert.deepStrictEqual(day.volume.cancelledByRole, { customer: 1, admin: 0 });
   assert.strictEqual(day.volume.cancellationRate, 0.25);
+});
+
+test('orders by hour use Colombo hours and only orders placed in range', () => {
+  const nonZero = (hours: number[]) => hours.flatMap((n, h) => (n ? [[h, n]] : []));
+  const hours = computePlacedByHour(workedExample, '2026-12-07', '2026-12-07');
+  assert.strictEqual(hours.length, 24);
+  assert.deepStrictEqual(nonZero(hours), [[12, 1], [13, 2], [19, 1]]);
+  assert.strictEqual(hours.reduce((a, b) => a + b, 0), day.volume.placed);
+  // 23:50 belongs to the day before, and a two-day range adds both days up.
+  assert.deepStrictEqual(nonZero(computePlacedByHour(workedExample, '2026-12-06', '2026-12-06')), [[23, 1]]);
+  assert.strictEqual(computePlacedByHour(workedExample, '2026-12-06', '2026-12-07').reduce((a, b) => a + b, 0), 5);
+  // The first and last minute of a local day.
+  const at = (s: string) => ({ ...workedExample[0], placedAt: lk(s) });
+  assert.deepStrictEqual(nonZero(computePlacedByHour([at('2026-12-07T00:00'), at('2026-12-07T23:59'), at('2026-12-08T00:00')], '2026-12-07', '2026-12-07')), [[0, 1], [23, 1]]);
 });
 
 test('worked example 2026-12-07: money (food cash is not revenue)', () => {

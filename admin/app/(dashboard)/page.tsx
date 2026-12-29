@@ -27,6 +27,7 @@ import { useAdminOrderRealtime } from '../../src/hooks/useAdminOrderRealtime';
 import { feedbackApi } from '../../src/features/feedback/api';
 import { ordersSource } from '../../src/features/orders/source';
 import { reportsApi } from '../../src/features/reports/api';
+import { OrdersByHourChart } from '../../src/features/reports/OrdersByHourChart';
 import {
   formatLkr,
   formatLocalDate,
@@ -240,6 +241,10 @@ export default function AdminOverviewPage() {
           </ul>
         </Card>
       </div>
+
+      <Card title="Orders placed today, by hour">
+        {report.data ? <OrdersByHourChart hours={report.data.placedByHour} /> : <SkeletonRows rows={3} />}
+      </Card>
     </div>
   );
 }

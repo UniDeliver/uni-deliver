@@ -6,7 +6,7 @@ import { reportCsv } from '../modules/reports/report-csv';
 function withRider(riderName: string): ReportSummaryResponse {
   const summary = computeReportSummary([], '2026-12-07', '2026-12-07');
   summary.riders = [{ riderId: 'r1', riderName, delivered: 2, medianDeliveryMinutes: 34.4, onTimeRate: 0.875, riderShare: 20050 }];
-  return { summary, daily: [], live: { inProgress: 0, waitingForRider: 0, oldestWaitingMinutes: null }, generatedAt: '' };
+  return { summary, daily: [], placedByHour: [], live: { inProgress: 0, waitingForRider: 0, oldestWaitingMinutes: null }, generatedAt: '' };
 }
 const riderLine = (name: string) => reportCsv(withRider(name), 'riders').split('\r\n')[1];
 

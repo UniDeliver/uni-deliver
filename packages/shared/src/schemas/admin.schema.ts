@@ -48,6 +48,8 @@ export type ReportExportQuery = z.infer<typeof reportExportQuerySchema>;
 export interface ReportSummaryResponse {
   summary: ReportSummary;
   daily: ReportSummary[];
+  /** Orders placed in each local hour, index 0–23, over the whole range. */
+  placedByHour: number[];
   live: LiveSnapshot;
   generatedAt: string;
 }

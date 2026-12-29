@@ -1,5 +1,5 @@
 import { OrderStatus, PaymentStatus } from '../enums';
-import { eachLocalDate, localRangeUtc } from './time';
+import { eachLocalDate, localRangeUtc, toLocalHour } from './time';
 
 /**
  * Report metric calculations (SHA-1 report metrics §3–§4).
@@ -289,6 +289,16 @@ export function computeDailyBreakdown(
   return eachLocalDate(from, to)
     .reverse()
     .map(day => computeReportSummary(orders, day, day, options));
+}
+
+/** Orders placed in each local hour (index 0–23), added up over the local dates `from`..`to`. */
+export function computePlacedByHour(orders: readonly ReportOrderRecord[], from: string, to: string): number[] {
+  const { start, end } = localRangeUtc(from, to);
+  const hours = new Array<number>(24).fill(0);
+  for (const o of orders) {
+    if (inRange(o.placedAt, start, end)) hours[toLocalHour(o.placedAt)]++;
+  }
+  return hours;
 }
 
 /** Live counts (not date-range metrics): orders in progress and orders waiting for a rider. */
