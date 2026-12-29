@@ -52,7 +52,7 @@ export function allowedOrderActions(status: OrderStatus, hasRider: boolean): Ord
   const ids: OrderActionId[] = [];
   if (status === OrderStatus.PENDING && !hasRider) ids.push('assign');
   if (hasRider && (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING)) ids.push('reassign');
-  if (status === OrderStatus.ACCEPTED) ids.push('unassign', 'mark_preparing');
+  if (status === OrderStatus.ACCEPTED) ids.push('mark_preparing');
   if (status === OrderStatus.PREPARING || status === OrderStatus.PICKED_UP) ids.push('advance');
   if (status === OrderStatus.PENDING || status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('cancel');
   return ids.map(id => SPECS[id]);
@@ -93,15 +93,6 @@ export async function runOrderAction(token: string | null, action: OrderActionId
           expectedRiderId: input.expectedRiderId,
           reason: input.reason,
         } : {}),
-      });
-      return;
-    case 'reassign':
-      if (!input.riderId) throw new Error('Choose a rider first');
-      await send(`/admin/orders/${id}/assign`, {
-        riderId: input.riderId,
-        expectedStatus: input.expectedStatus,
-        expectedRiderId: input.currentRiderId,
-        reason: input.reason,
       });
       return;
     case 'mark_preparing':

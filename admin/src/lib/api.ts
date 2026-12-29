@@ -53,7 +53,8 @@ export async function adminApiClient<T>(
   if (!response.ok) throw toApiError(response, data);
 
   if (keepEnvelope) return data as unknown as T;
-  return (data as any)?.data !== undefined ? ((data as any).data as T) : (data as unknown as T);
+  const envelope = data as { data?: T } | null;
+  return envelope?.data !== undefined ? envelope.data : (data as unknown as T);
 }
 
 function toApiError(response: Response, data: ApiResponse<unknown> | null): AdminApiError {

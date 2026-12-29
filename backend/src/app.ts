@@ -48,15 +48,15 @@ app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/feedback', feedbackRoutes);
 app.use('/api/v1/admin/feedback', adminFeedbackRoutes);
 app.use('/api/v1/admin/reports', adminReportsRoutes);
+app.use('/api/v1/admin/orders', adminOrdersRoutes);
 app.use('/api/v1/admin/orders', adminOrderRoutes);
 app.use('/api/v1/admin', adminUsersRoutes);
 app.use('/api/v1/restaurants', restaurantRoutes);
 app.use('/api/v1/admin/settings', settingsRoutes);
 app.use('/api/v1/orders', orderRoutes);
-app.use('/api/v1/restaurants', restaurantRoutes);
-app.use('/api/v1/admin/uploads',uploadRoutes);
-
-app.use('/api/v1/admin/restaurants',adminRestaurantRoutes);
+app.use('/api/v1/rider/orders', riderOrderRoutes);
+app.use('/api/v1/admin/uploads', uploadRoutes);
+app.use('/api/v1/admin/restaurants', adminRestaurantRoutes);
 // Catch-all 404 for undefined routes
 app.use((_req, res) => {
   res.status(404).json({

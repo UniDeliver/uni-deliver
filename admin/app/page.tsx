@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
+import AdminOverviewPage from './(dashboard)/page';
+import DashboardLayout from './(dashboard)/layout';
 
 export default function AdminRootRedirect() {
   const { adminUser, isLoading } = useAdminAuth();
@@ -28,9 +30,6 @@ export default function AdminRootRedirect() {
   }
 
   if (adminUser && adminUser.role === Role.ADMIN) {
-    // Dynamically render dashboard page
-    const AdminOverviewPage = require('./(dashboard)/page').default;
-    const DashboardLayout = require('./(dashboard)/layout').default;
     return (
       <DashboardLayout>
         <AdminOverviewPage />

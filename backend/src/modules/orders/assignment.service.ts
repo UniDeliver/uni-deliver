@@ -6,11 +6,19 @@ import { AuditService } from '../audit/audit.service';
 import { AppError } from '../../utils/errors';
 import { emitOrderTaken, emitOrderUpdated } from '../../realtime/realtime.events';
 
+import { env } from '../../config/env';
+
 function isTransactionsUnsupported(error: unknown): boolean {
-  return typeof error === 'object'
-    && error !== null
-    && (('code' in error && error.code === 20)
-      || ('codeName' in error && error.codeName === 'IllegalOperation'));
+  if (typeof error !== 'object' || error === null) return false;
+  const err = error as { code?: unknown; codeName?: unknown; message?: unknown; originalError?: unknown };
+  if (err.code === 20 || err.codeName === 'IllegalOperation') return true;
+  if (typeof err.message === 'string' && (
+    err.message.includes('Transaction numbers are only allowed on a replica set')
+    || err.message.includes('does not support retryable writes')
+  )) {
+    return true;
+  }
+  return err.originalError ? isTransactionsUnsupported(err.originalError) : false;
 }
 
 function assertOrderId(id: string): void {
@@ -79,22 +87,32 @@ export class AssignmentService {
       }
       reassignedCustomerId = String(reassigned.customerId);
 
-      await AuditService.record({
-        actor: admin,
-        action: 'order.reassign',
-        entity: 'order',
-        entityId: String(reassigned._id),
-        before: {
-          status: input.expectedStatus,
-          riderId: input.expectedRiderId,
-        },
-        after: {
-          status: input.expectedStatus,
-          riderId: String(targetRider._id),
-          reason: input.reason,
-        },
-        ip,
-      }, session);
+      try {
+        await AuditService.record({
+          actor: admin,
+          action: 'order.reassign',
+          entity: 'order',
+          entityId: String(reassigned._id),
+          before: {
+            status: input.expectedStatus,
+            riderId: input.expectedRiderId,
+          },
+          after: {
+            status: input.expectedStatus,
+            riderId: String(targetRider._id),
+            reason: input.reason,
+          },
+          ip,
+        }, session);
+      } catch (auditError) {
+        if (!session) {
+          await OrderModel.updateOne(
+            { _id: orderId, status: input.expectedStatus, riderId: targetRider._id },
+            { $set: { riderId: new mongoose.Types.ObjectId(input.expectedRiderId) } },
+          );
+        }
+        throw auditError;
+      }
     });
 
     emitOrderUpdated(
@@ -149,21 +167,34 @@ export class AssignmentService {
       }
       acceptedCustomerId = String(accepted.customerId);
 
-      await AuditService.record({
-        actor,
-        action: 'order.assign',
-        entity: 'order',
-        entityId: String(accepted._id),
-        before: {
-          status: OrderStatus.PENDING,
-          riderId: null,
-        },
-        after: {
-          status: OrderStatus.ACCEPTED,
-          riderId: String(targetRider._id),
-        },
-        ip,
-      }, session);
+      try {
+        await AuditService.record({
+          actor,
+          action: 'order.assign',
+          entity: 'order',
+          entityId: String(accepted._id),
+          before: {
+            status: OrderStatus.PENDING,
+            riderId: null,
+          },
+          after: {
+            status: OrderStatus.ACCEPTED,
+            riderId: String(targetRider._id),
+          },
+          ip,
+        }, session);
+      } catch (auditError) {
+        if (!session) {
+          await OrderModel.updateOne(
+            { _id: orderId, status: OrderStatus.ACCEPTED, riderId: targetRider._id },
+            {
+              $set: { status: OrderStatus.PENDING, riderId: null },
+              $pop: { statusHistory: 1 },
+            },
+          );
+        }
+        throw auditError;
+      }
     });
 
     emitOrderUpdated(
@@ -179,7 +210,7 @@ export class AssignmentService {
   }
 
   private static async withTransaction(
-    operation: (session: mongoose.ClientSession) => Promise<void>,
+    operation: (session?: mongoose.ClientSession) => Promise<void>,
   ): Promise<void> {
     const session = await mongoose.startSession();
     try {
@@ -188,6 +219,10 @@ export class AssignmentService {
       });
     } catch (error) {
       if (isTransactionsUnsupported(error)) {
+        if (env.NODE_ENV !== 'production') {
+          await operation(undefined);
+          return;
+        }
         throw AppError.serviceUnavailable(
           'MONGODB_TRANSACTIONS_REQUIRED',
           'Assignment requires MongoDB transactions. Configure a replica set or a supported sharded deployment.',
