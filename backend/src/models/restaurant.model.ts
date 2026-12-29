@@ -7,6 +7,7 @@ export interface IRestaurant extends Document {
   area: string;
   categories: string[];
   imageUrl?: string;
+  imagePublicId?: string;
   isActive: boolean;
   isOpen: boolean;
   sortOrder: number;
@@ -41,6 +42,10 @@ const RestaurantSchema = new Schema<IRestaurant>(
       default: [],
     },
     imageUrl: {
+      type: String,
+      trim: true,
+    },
+    imagePublicId: {
       type: String,
       trim: true,
     },
