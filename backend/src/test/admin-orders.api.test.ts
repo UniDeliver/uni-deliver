@@ -156,6 +156,22 @@ test('filters by status list, payment, search and Colombo date range', async () 
   assert.equal((await get('/orders?status=lost')).status, 422);
 });
 
+test('filters by rider, together with the other filters', async () => {
+  const riderId = rider._id as mongoose.Types.ObjectId;
+  const active = await seedOrder({ status: OrderStatus.ACCEPTED, riderId });
+  await seedOrder({ status: OrderStatus.DELIVERED, riderId, collected: true });
+  await seedOrder({ status: OrderStatus.ACCEPTED, riderId: new mongoose.Types.ObjectId() });
+  await seedOrder();
+
+  const list = async (qs: string) => (await (await get(`/orders?${qs}`)).json()) as { data: any[]; meta: any };
+  const all = await list(`riderId=${riderId}`);
+  assert.equal(all.meta.total, 2);
+  assert.ok(all.data.every(o => o.riderName === 'Nimal Rider'));
+  assert.deepEqual((await list(`riderId=${riderId}&status=accepted`)).data.map(o => o.id), [String(active._id)]);
+  assert.equal((await list(`riderId=${new mongoose.Types.ObjectId()}`)).meta.total, 0);
+  assert.equal((await get('/orders?riderId=not-an-id')).status, 422);
+});
+
 test('order detail masks phones and lists feedback tickets', async () => {
   const order = await seedOrder({ riderId: rider._id as mongoose.Types.ObjectId });
   await FeedbackModel.create({

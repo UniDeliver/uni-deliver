@@ -41,6 +41,8 @@ export default function OrdersPage() {
   const router = useRouter();
   const [group, setGroup] = useState('all');
   const [payment, setPayment] = useState('');
+  const [riderId, setRiderId] = useState('');
+  const riders = useAdminQuery('orders:riders', ordersSource.listRiders);
   const [range, setRange] = useState('any');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
@@ -51,6 +53,7 @@ export default function OrdersPage() {
   const filters = {
     status: STATUS_GROUPS[group],
     payment: (payment || undefined) as PaymentStatus | undefined,
+    riderId: riderId || undefined,
     q: q.trim() || undefined,
     ...dates,
     page,
@@ -103,6 +106,15 @@ export default function OrdersPage() {
               { value: '', label: 'All' },
               { value: PaymentStatus.UNPAID, label: 'Unpaid' },
               { value: PaymentStatus.COLLECTED, label: 'COD collected' },
+            ]}
+          />
+          <Select
+            label="Rider"
+            value={riderId}
+            onChange={reset(setRiderId)}
+            options={[
+              { value: '', label: riders.error ? "All (couldn't load riders)" : 'All' },
+              ...(riders.data ?? []).map(r => ({ value: r.id, label: r.label })),
             ]}
           />
           <Select
