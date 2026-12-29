@@ -198,7 +198,7 @@ cd admin
 npm run dev
 ```
 
-Open <http://localhost:3000> and sign in with the seeded admin email.
+Open <http://localhost:3000> and sign in with the seeded admin email. How to use each page: [admin guide](docs/admin/ADMIN-GUIDE.md).
 
 > ⚠️ **Development only:** the admin login currently sends a development token and **does not check the
 > password** (see PROGRESS.md issue #2). This works only while the backend runs with `NODE_ENV=development`.
@@ -228,7 +228,7 @@ in the Expo terminal. The API address is resolved automatically there too.
 | **Customer account** | In the app: *Get started* → fill in the form → you land on the customer home tab. |
 | **Login** | *I already have an account* → email **or** phone (`+947XXXXXXXX`) + password. |
 | **Forgot password** | Request a code. **No SMS or email provider is configured yet**, so the 6-digit code is printed in the **backend terminal**: `[AuthService] Password reset code for <id>: 123456`. |
-| **Rider account** | Riders can't sign up themselves. Create one through the admin API (no admin UI yet): |
+| **Rider account** | Riders can't sign up themselves. Add one on the admin website (**Riders** → **+ Add Rider**), or through the admin API: |
 
 ```bash
 curl -X POST http://localhost:4000/api/v1/admin/riders \
@@ -239,7 +239,7 @@ curl -X POST http://localhost:4000/api/v1/admin/riders \
 
 Then log in on the phone with `+94771112233` / `RiderPass123!`; you'll land on the rider tab.
 
-**Suspend an account** (the app then shows the "account suspended" screen):
+**Suspend an account** (the app then shows the "account suspended" screen). Use the **Suspend** button on the admin **Riders** or **Customers** page, or the API:
 
 ```bash
 curl -X PATCH http://localhost:4000/api/v1/admin/users/<userId>/status \

@@ -752,7 +752,7 @@ Prerequisites: SHA-4; gate I1
 - [ ] Test role permissions, stale actions, feedback ownership
 - [ ] Service-provider walkthrough; fix defects
 - [ ] Cross-review Uthkarsha's order/idempotency tests
-- [ ] Assemble acceptance evidence; list open blockers; admin operations guide
+- [ ] Assemble acceptance evidence; list open blockers; admin operations guide (guide drafted early: [`docs/admin/ADMIN-GUIDE.md`](docs/admin/ADMIN-GUIDE.md))
 
 **Completion checks**
 - [ ] Report totals match source records across dates, cancellations and payment corrections
