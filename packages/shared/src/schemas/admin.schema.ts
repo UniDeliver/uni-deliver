@@ -21,19 +21,29 @@ export function csvEnum<const T extends readonly [string, ...string[]]>(values: 
   );
 }
 
+const reportRangeFields = { from: localDateSchema, to: localDateSchema };
+
+function checkReportRange(val: { from: string; to: string }, ctx: z.RefinementCtx): void {
+  // zod still runs object refinements after a field fails; skip until both dates are valid.
+  if (!isLocalDate(val.from) || !isLocalDate(val.to)) return;
+  if (val.from > val.to) {
+    ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
+  } else if (localRangeDays(val.from, val.to) > REPORT_MAX_RANGE_DAYS) {
+    ctx.addIssue({ code: 'custom', path: ['to'], message: `Range is limited to ${REPORT_MAX_RANGE_DAYS} days` });
+  }
+}
+
 /** GET /admin/reports/summary */
-export const reportRangeQuerySchema = z
-  .object({ from: localDateSchema, to: localDateSchema })
-  .superRefine((val, ctx) => {
-    // zod still runs object refinements after a field fails; skip until both dates are valid.
-    if (!isLocalDate(val.from) || !isLocalDate(val.to)) return;
-    if (val.from > val.to) {
-      ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
-    } else if (localRangeDays(val.from, val.to) > REPORT_MAX_RANGE_DAYS) {
-      ctx.addIssue({ code: 'custom', path: ['to'], message: `Range is limited to ${REPORT_MAX_RANGE_DAYS} days` });
-    }
-  });
+export const reportRangeQuerySchema = z.object(reportRangeFields).superRefine(checkReportRange);
 export type ReportRangeQuery = z.infer<typeof reportRangeQuerySchema>;
+
+/** GET /admin/reports/export: one report table as a CSV file. */
+export const REPORT_EXPORT_TABLES = ['daily', 'riders'] as const;
+export type ReportExportTable = (typeof REPORT_EXPORT_TABLES)[number];
+export const reportExportQuerySchema = z
+  .object({ ...reportRangeFields, table: z.enum(REPORT_EXPORT_TABLES).default('daily') })
+  .superRefine(checkReportRange);
+export type ReportExportQuery = z.infer<typeof reportExportQuerySchema>;
 
 export interface ReportSummaryResponse {
   summary: ReportSummary;
@@ -138,6 +148,21 @@ export interface AdminOrderDetailDto extends AdminOrderRowDto {
   cancellation: { byRole: string; reason?: string; at: string } | null;
   feedbackTicketNos: string[];
 }
+
+/**
+ * One choice in the admin rider picker: GET /admin/riders?available=true (owner: Subasinghe).
+ * PROPOSED: the endpoint does not exist yet and is not in the SUB-1 contract.
+ */
+export interface AdminAvailableRiderDto {
+  id: string;
+  name: string;
+  /** Orders the rider is currently carrying or has accepted. */
+  activeDeliveries: number;
+}
+
+/** Length limits for the reason an admin gives (same maximum as an order status note). */
+export const ADMIN_REASON_MIN = 3;
+export const ADMIN_REASON_MAX = 240;
 
 /** Stuck-order thresholds in minutes (SHA-1 operations §1.1; proposals until settings exist). */
 export const STUCK_ORDER_THRESHOLDS: Partial<Record<OrderStatus, { warn: number; alert: number }>> = {

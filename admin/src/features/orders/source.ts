@@ -6,8 +6,9 @@ import { FIXTURE_NOW, FIXTURE_ORDERS } from './fixtures';
  * Where the admin order screens read from. The query parameters match
  * `adminOrderListQuerySchema` in @unideliver/shared.
  *
- * Today only the fixture source works: GET /admin/orders belongs to Uthkarsha (UTH-1/UTH-3).
- * Set NEXT_PUBLIC_ORDERS_SOURCE=api once that endpoint exists; no page needs to change.
+ * The live API (GET /admin/orders, GET /admin/orders/:id, backend/src/modules/admin-orders) is
+ * the default. Set NEXT_PUBLIC_ORDERS_SOURCE=fixture to show the labelled sample data instead,
+ * e.g. for a demo without a database.
  */
 
 export interface OrderListFilters {
@@ -83,4 +84,4 @@ const fixtureSource: OrdersSource = {
   },
 };
 
-export const ordersSource: OrdersSource = process.env.NEXT_PUBLIC_ORDERS_SOURCE === 'api' ? apiSource : fixtureSource;
+export const ordersSource: OrdersSource = process.env.NEXT_PUBLIC_ORDERS_SOURCE === 'fixture' ? fixtureSource : apiSource;
