@@ -48,6 +48,10 @@ export class AppError extends Error {
     return new AppError('RATE_LIMITED', 429, message);
   }
 
+  static serviceUnavailable(code: string, message: string): AppError {
+    return new AppError(code, 503, message);
+  }
+
   static internal(message = 'An unexpected internal error occurred'): AppError {
     return new AppError('INTERNAL', 500, message);
   }

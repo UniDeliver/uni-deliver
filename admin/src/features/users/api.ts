@@ -1,5 +1,6 @@
 import {
   AccountStatus,
+  AdminRiderDto,
   CreateRiderInput,
   Role,
   UserDto,
@@ -20,6 +21,10 @@ export const usersApi = {
       method: 'POST',
       body: JSON.stringify(body),
     });
+  },
+
+  listAvailableRiders(token: string | null) {
+    return adminApiClient<AdminRiderDto[]>('/admin/riders?available=true', token);
   },
 
   updateStatus(token: string | null, id: string, status: AccountStatus) {

@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import {
   OrderStatus,
   Role,
+  acceptRiderOrderSchema,
+  adminAssignOrderSchema,
+  adminRiderListQuerySchema,
   canTransitionOrderStatus,
   cancelOrderSchema,
   createOrderSchema,
@@ -10,6 +13,7 @@ import {
   orderDeliveryAddressSchema,
   orderItemInputSchema,
   updateOrderStatusSchema,
+  rejectRiderOrderSchema,
 } from '@unideliver/shared';
 
 const menuItemId = '65f1a2b3c4d5e6f7a8b9c0d2';
@@ -129,8 +133,81 @@ test('status transitions enforce customer cancellation and rider lifecycle rules
 
 test('status-update schema validates lifecycle status and optional note', () => {
   assert.deepStrictEqual(
-    updateOrderStatusSchema.parse({ status: OrderStatus.ACCEPTED, note: 'Accepted by rider' }),
-    { status: OrderStatus.ACCEPTED, note: 'Accepted by rider' },
+    updateOrderStatusSchema.parse({
+      status: OrderStatus.PREPARING,
+      expectedStatus: OrderStatus.ACCEPTED,
+      note: 'Preparation started',
+    }),
+    {
+      status: OrderStatus.PREPARING,
+      expectedStatus: OrderStatus.ACCEPTED,
+      note: 'Preparation started',
+    },
   );
   assert.ok(!updateOrderStatusSchema.safeParse({ status: 'unknown' }).success);
+  assert.ok(!updateOrderStatusSchema.safeParse({ status: OrderStatus.PREPARING }).success);
+});
+
+test('admin rider query accepts only explicit boolean query values', () => {
+  assert.deepStrictEqual(adminRiderListQuerySchema.parse({ available: 'true' }), { available: true });
+  assert.deepStrictEqual(adminRiderListQuerySchema.parse({ available: 'false' }), { available: false });
+  assert.deepStrictEqual(adminRiderListQuerySchema.parse({}), {});
+  assert.ok(!adminRiderListQuerySchema.safeParse({ available: 'yes' }).success);
+  assert.ok(!adminRiderListQuerySchema.safeParse({ zone: 'north' }).success);
+});
+
+test('admin assignment contract distinguishes first assignment from stale-safe reassignment', () => {
+  const riderId = '65f1a2b3c4d5e6f7a8b9c0d2';
+  const expectedRiderId = '65f1a2b3c4d5e6f7a8b9c0d3';
+  assert.deepStrictEqual(
+    adminAssignOrderSchema.parse({ riderId, expectedStatus: OrderStatus.PENDING }),
+    { riderId, expectedStatus: OrderStatus.PENDING },
+  );
+  assert.deepStrictEqual(
+    adminAssignOrderSchema.parse({
+      riderId,
+      expectedStatus: OrderStatus.ACCEPTED,
+      expectedRiderId,
+      reason: 'Original rider unavailable',
+    }),
+    {
+      riderId,
+      expectedStatus: OrderStatus.ACCEPTED,
+      expectedRiderId,
+      reason: 'Original rider unavailable',
+    },
+  );
+  assert.ok(!adminAssignOrderSchema.safeParse({
+    riderId,
+    expectedStatus: OrderStatus.PREPARING,
+    reason: 'No expected rider',
+  }).success);
+  assert.ok(!adminAssignOrderSchema.safeParse({
+    riderId,
+    expectedStatus: OrderStatus.ACCEPTED,
+    expectedRiderId,
+    reason: 'No',
+  }).success);
+  assert.ok(!adminAssignOrderSchema.safeParse({
+    riderId,
+    expectedStatus: OrderStatus.ACCEPTED,
+    expectedRiderId,
+    reason: 'x'.repeat(241),
+  }).success);
+  assert.ok(!adminAssignOrderSchema.safeParse({
+    riderId,
+    expectedStatus: OrderStatus.PICKED_UP,
+    expectedRiderId,
+    reason: 'Not allowed after pickup',
+  }).success);
+});
+
+test('rider acceptance only accepts an empty request body', () => {
+  assert.deepStrictEqual(acceptRiderOrderSchema.parse({}), {});
+  assert.ok(!acceptRiderOrderSchema.safeParse({ riderId: '65f1a2b3c4d5e6f7a8b9c0d2' }).success);
+});
+
+test('rider rejection only accepts an empty request body', () => {
+  assert.deepStrictEqual(rejectRiderOrderSchema.parse({}), {});
+  assert.ok(!rejectRiderOrderSchema.safeParse({ riderId: '65f1a2b3c4d5e6f7a8b9c0d2' }).success);
 });

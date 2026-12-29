@@ -5,11 +5,12 @@ import { useAdminAuth } from '../../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { AdminRealtimeProvider, useAdminRealtime } from '../../src/context/AdminRealtimeContext';
 import { Icon, IconName } from '../../src/components/icons';
 import { Avatar } from '../../src/components/ui';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { adminUser, isLoading, logout } = useAdminAuth();
+  const { adminUser, token, isLoading, logout } = useAdminAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -31,7 +32,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
+  return (
+    <AdminRealtimeProvider token={token} role={adminUser.role}>
+      <DashboardShell adminUser={adminUser} logout={logout}>
+        {children}
+      </DashboardShell>
+    </AdminRealtimeProvider>
+  );
+}
 
+function DashboardShell({
+  adminUser,
+  logout,
+  children,
+}: {
+  adminUser: NonNullable<ReturnType<typeof useAdminAuth>['adminUser']>;
+  logout: ReturnType<typeof useAdminAuth>['logout'];
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-h-screen flex bg-surface text-ink">
       {/* Sidebar */}
@@ -74,8 +92,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-w-0 ml-64 p-8">
-        <Suspense fallback={<span className="block w-6 h-6 border-4 border-brand/20 border-t-brand rounded-full animate-spin" />}>
+      <main className="flex-1 ml-64 p-8 overflow-y-auto">
+        <RealtimeStatus />
+        <Suspense fallback={<span className="block w-6 h-6 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />}>
           {children}
         </Suspense>
       </main>
@@ -83,16 +102,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   );
 }
 
-const navItems: { label: string; href: string; icon: IconName }[] = [
-  { label: 'Overview', href: '/', icon: 'dashboard' },
-  { label: 'Orders', href: '/orders', icon: 'orders' },
-  { label: 'Reconciliation', href: '/reconciliation', icon: 'cash' },
-  { label: 'Restaurants', href: '/restaurants', icon: 'store' },
-  { label: 'Riders', href: '/riders', icon: 'bike' },
-  { label: 'Customers', href: '/customers', icon: 'users' },
-  { label: 'Settings & Fees', href: '/settings', icon: 'settings' },
-  { label: 'Reports', href: '/reports', icon: 'chart' },
-  { label: 'Feedback', href: '/feedback', icon: 'chat' },
+function RealtimeStatus() {
+  const { connectionStatus } = useAdminRealtime();
+  if (connectionStatus === 'connected') return null;
+
+  return (
+    <div role="status" className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+      Live order updates are {connectionStatus === 'connecting' ? 'connecting' : 'disconnected'}; use the page refresh controls if needed.
+    </div>
+  );
+}
+
+const navItems = [
+  { label: 'Overview', href: '/', icon: '📊' },
+  { label: 'Orders', href: '/orders', icon: '📦' },
+  { label: 'Restaurants', href: '/restaurants', icon: '🍽️' },
+  { label: 'Riders', href: '/riders', icon: '🛵' },
+  { label: 'Customers', href: '/customers', icon: '👥' },
+  { label: 'Settings & Fees', href: '/settings', icon: '⚙️' },
+  { label: 'Reports', href: '/reports', icon: '📈' },
+  { label: 'Feedback', href: '/feedback', icon: '💬' },
 ];
 
 function ActiveNavLinks() {
