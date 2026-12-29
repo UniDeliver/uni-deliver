@@ -19,6 +19,7 @@ import {
 } from '../../../../src/components/ui';
 import { useAdminAuth } from '../../../../src/context/AdminAuthContext';
 import { useAdminQuery } from '../../../../src/hooks/useAdminQuery';
+import { useAdminOrderRealtime } from '../../../../src/hooks/useAdminOrderRealtime';
 import { AdminApiError } from '../../../../src/lib/api';
 import { OrderActionSpec, allowedOrderActions, runOrderAction } from '../../../../src/features/orders/actions';
 import { ordersSource } from '../../../../src/features/orders/source';
@@ -40,6 +41,11 @@ export default function OrderDetailPage() {
     isAssignmentAction ? 'riders:available' : null,
     token => usersApi.listAvailableRiders(token),
   );
+  useAdminOrderRealtime({
+    orderId: id,
+    reloadOrder: detail.reload,
+    reloadRiders: riderPicker.reload,
+  });
 
   const order = detail.data?.order;
   const now = detail.data?.now ?? 0;

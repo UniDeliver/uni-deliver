@@ -20,6 +20,7 @@ import {
   TextInput,
 } from '../../../src/components/ui';
 import { useAdminQuery } from '../../../src/hooks/useAdminQuery';
+import { useAdminOrderRealtime } from '../../../src/hooks/useAdminOrderRealtime';
 import { ordersSource } from '../../../src/features/orders/source';
 import { formatDateTime, formatLkr, minutesSince, shiftLocalDate, todayLocal } from '../../../src/lib/format';
 
@@ -54,6 +55,7 @@ export default function OrdersPage() {
     limit: LIMIT,
   };
   const orders = useAdminQuery(`orders:${JSON.stringify(filters)}`, token => ordersSource.list(token, filters));
+  useAdminOrderRealtime({ reloadOrders: orders.reload });
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
