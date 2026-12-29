@@ -4,6 +4,7 @@ import { env } from './config/env';
 import { connectDatabase } from './config/db';
 import { OrderModel } from './models/order.model';
 import { createRealtimeServer } from './realtime/socket.server';
+import { setRealtimeServer } from './realtime/realtime.events';
 
 async function bootstrap() {
   try {
@@ -13,6 +14,7 @@ async function bootstrap() {
 
     const server = http.createServer(app);
     const io = createRealtimeServer(server);
+    setRealtimeServer(io);
 
     server.listen(env.PORT, () => {
       console.log(`[Server] UniDeliver API running on port ${env.PORT} in ${env.NODE_ENV} mode`);

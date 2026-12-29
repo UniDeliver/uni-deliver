@@ -18,6 +18,7 @@ import { AuditService, type AuditEntry } from '../modules/audit/audit.service';
 import { AuditLogModel } from '../models/audit-log.model';
 import { OrderModel } from '../models/order.model';
 import { IUser, UserModel } from '../models/user.model';
+import { setRealtimeServer } from '../realtime/realtime.events';
 
 const ORDER_INPUT = {
   items: [{ menuItemId: '65f1a2b3c4d5e6f7a8b9c0d2', quantity: 2 }],
@@ -424,6 +425,16 @@ test('audit failure rolls back the assignment and audit write in the same transa
   const rider = await createRider();
   const admin = await createAdmin();
   const order = await createStoredOrder();
+  const emitted: string[] = [];
+  setRealtimeServer({
+    to(_room: string) {
+      return {
+        emit(event: string) {
+          emitted.push(event);
+        },
+      };
+    },
+  } as any);
   const originalRecord = AuditService.record;
   t.mock.method(AuditService, 'record', async (entry: AuditEntry, session?: ClientSession) => {
     assert.ok(session, 'assignment must pass its MongoDB session to AuditService');
@@ -441,6 +452,8 @@ test('audit failure rolls back the assignment and audit write in the same transa
   assert.strictEqual(unchanged?.status, OrderStatus.PENDING);
   assert.strictEqual(unchanged?.riderId, null);
   assert.strictEqual(await AuditLogModel.countDocuments({ entityId: String(order._id) }), 0);
+  assert.deepStrictEqual(emitted, []);
+  setRealtimeServer(null);
 });
 
 test('admin assignment racing rider acceptance has one winner and one conflict', async () => {
@@ -578,6 +591,94 @@ test('rider active APIs expose only the assigned rider and a safe delivery proje
   assert.strictEqual(detail.status, 200);
   assert.strictEqual(Object.hasOwn(detailBody.data, 'customerId'), false);
   assert.strictEqual(Object.hasOwn(detailBody.data, 'idempotencyKey'), false);
+});
+
+test('successful assignment mutations emit realtime events but stale mutations do not', async () => {
+  const emitted: { event: string; payload: unknown }[] = [];
+  const fakeServer = {
+    to(_room: string) {
+      return {
+        emit(event: string, payload: unknown) {
+          emitted.push({ event, payload });
+        },
+      };
+    },
+  };
+  setRealtimeServer(fakeServer as any);
+
+  const admin = await createAdmin();
+  const adminRider = await createRider();
+  const initialOrder = await createStoredOrder();
+  const initialResponse = await request(
+    `${apiBaseUrl}/admin/orders/${initialOrder.id}/assign`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        riderId: String(adminRider._id),
+        expectedStatus: OrderStatus.PENDING,
+      }),
+    },
+    tokenFor(admin),
+  );
+  assert.strictEqual(initialResponse.status, 200);
+  assert.ok(emitted.some(entry => entry.event === 'order:updated'));
+  assert.ok(emitted.some(entry => entry.event === 'order:taken'));
+  const afterInitialAssignment = emitted.length;
+
+  const staleAdminResponse = await request(
+    `${apiBaseUrl}/admin/orders/${initialOrder.id}/assign`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        riderId: String(adminRider._id),
+        expectedStatus: OrderStatus.PENDING,
+      }),
+    },
+    tokenFor(admin),
+  );
+  assert.strictEqual(staleAdminResponse.status, 409);
+  assert.strictEqual(emitted.length, afterInitialAssignment);
+
+  emitted.length = 0;
+  const acceptingRider = await createRider();
+  const acceptedOrder = await createStoredOrder();
+  const acceptResponse = await request(
+    `${apiBaseUrl}/rider/orders/${acceptedOrder.id}/accept`,
+    { method: 'POST', body: '{}' },
+    tokenFor(acceptingRider),
+  );
+  assert.strictEqual(acceptResponse.status, 200);
+  assert.ok(emitted.some(entry => entry.event === 'order:updated'));
+  assert.ok(emitted.some(entry => entry.event === 'order:taken'));
+
+  emitted.length = 0;
+  const originalRider = await createRider();
+  const replacementRider = await createRider();
+  const reassignedOrder = await createStoredOrder(OrderStatus.PREPARING, originalRider._id);
+  const reassignmentInput = {
+    riderId: String(replacementRider._id),
+    expectedStatus: OrderStatus.PREPARING,
+    expectedRiderId: String(originalRider._id),
+    reason: 'Original rider became unavailable',
+  };
+  const reassignmentResponse = await request(
+    `${apiBaseUrl}/admin/orders/${reassignedOrder.id}/assign`,
+    { method: 'PATCH', body: JSON.stringify(reassignmentInput) },
+    tokenFor(admin),
+  );
+  assert.strictEqual(reassignmentResponse.status, 200);
+  assert.ok(emitted.some(entry => entry.event === 'order:updated'));
+  assert.ok(emitted.some(entry => entry.event === 'order:taken'));
+  const afterReassignment = emitted.length;
+
+  const staleReassignment = await request(
+    `${apiBaseUrl}/admin/orders/${reassignedOrder.id}/assign`,
+    { method: 'PATCH', body: JSON.stringify(reassignmentInput) },
+    tokenFor(admin),
+  );
+  assert.strictEqual(staleReassignment.status, 409);
+  assert.strictEqual(emitted.length, afterReassignment);
+  setRealtimeServer(null);
 });
 
 test('reassignment preserves status, checks the expected rider and audits the reason', async () => {

@@ -4,6 +4,7 @@ import { IUser, UserModel } from '../../models/user.model';
 import { OrderModel } from '../../models/order.model';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../../utils/errors';
+import { emitOrderTaken, emitOrderUpdated } from '../../realtime/realtime.events';
 
 function isTransactionsUnsupported(error: unknown): boolean {
   return typeof error === 'object'
@@ -59,6 +60,7 @@ export class AssignmentService {
       throw AppError.validationError('Choose a different rider for reassignment.');
     }
 
+    let reassignedCustomerId: string | null = null;
     await this.withTransaction(async session => {
       const reassigned = await OrderModel.findOneAndUpdate(
         {
@@ -75,6 +77,7 @@ export class AssignmentService {
           'The order status or assigned rider changed. Refresh the order and try again.',
         );
       }
+      reassignedCustomerId = String(reassigned.customerId);
 
       await AuditService.record({
         actor: admin,
@@ -93,6 +96,17 @@ export class AssignmentService {
         ip,
       }, session);
     });
+
+    emitOrderUpdated(
+      {
+        orderId,
+        status: input.expectedStatus,
+        riderId: input.riderId,
+      },
+      [input.expectedRiderId, input.riderId],
+      reassignedCustomerId ?? undefined,
+    );
+    emitOrderTaken({ orderId });
   }
 
   private static async claimPendingOrder(
@@ -101,6 +115,7 @@ export class AssignmentService {
     actor: IUser,
     ip?: string,
   ): Promise<void> {
+    let acceptedCustomerId: string | null = null;
     await this.withTransaction(async session => {
       const acceptedAt = new Date();
       const accepted = await OrderModel.findOneAndUpdate(
@@ -132,6 +147,7 @@ export class AssignmentService {
           'This order is no longer available for assignment.',
         );
       }
+      acceptedCustomerId = String(accepted.customerId);
 
       await AuditService.record({
         actor,
@@ -149,6 +165,17 @@ export class AssignmentService {
         ip,
       }, session);
     });
+
+    emitOrderUpdated(
+      {
+        orderId,
+        status: OrderStatus.ACCEPTED,
+        riderId: String(targetRider._id),
+      },
+      [String(targetRider._id)],
+      acceptedCustomerId ?? undefined,
+    );
+    emitOrderTaken({ orderId });
   }
 
   private static async withTransaction(
