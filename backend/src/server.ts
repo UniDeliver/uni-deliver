@@ -3,6 +3,8 @@ import app from './app';
 import { env } from './config/env';
 import { connectDatabase } from './config/db';
 import { OrderModel } from './models/order.model';
+import { createRealtimeServer } from './realtime/socket.server';
+import { setRealtimeServer } from './realtime/realtime.events';
 
 async function bootstrap() {
   try {
@@ -11,6 +13,8 @@ async function bootstrap() {
     await OrderModel.init();
 
     const server = http.createServer(app);
+    const io = createRealtimeServer(server);
+    setRealtimeServer(io);
 
     server.listen(env.PORT, () => {
       console.log(`[Server] UniDeliver API running on port ${env.PORT} in ${env.NODE_ENV} mode`);
@@ -19,9 +23,11 @@ async function bootstrap() {
 
     const shutdown = async () => {
       console.log('[Server] Shutting down gracefully...');
-      server.close(() => {
+      void io.close(() => {
+        server.close(() => {
         console.log('[Server] HTTP server closed');
         process.exit(0);
+        });
       });
     };
 

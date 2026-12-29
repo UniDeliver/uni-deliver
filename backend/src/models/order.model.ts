@@ -64,6 +64,7 @@ export interface IOrder extends Document {
   statusHistory: IOrderStatusHistoryEntry[];
   payment: IOrderPaymentSnapshot;
   cancellation: IOrderCancellation | null;
+  rejectedByRiderIds: mongoose.Types.ObjectId[];
   idempotencyKey: string;
   requestFingerprint: string;
   placedAt: Date;
@@ -156,6 +157,11 @@ const OrderSchema = new Schema<IOrder>(
     statusHistory: { type: [OrderStatusHistorySchema], required: true, default: [] },
     payment: { type: OrderPaymentSnapshotSchema, required: true },
     cancellation: { type: OrderCancellationSchema, default: null },
+    rejectedByRiderIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+      index: true,
+    },
     idempotencyKey: { type: String, required: true, trim: true, immutable: true, select: false },
     requestFingerprint: { type: String, required: true, immutable: true, select: false },
   },

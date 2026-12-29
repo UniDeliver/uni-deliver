@@ -11,6 +11,7 @@ const testFiles = [
   'src/test/rider-order-summary.unit.test.ts',
   'src/test/order-contract.unit.test.ts',
   'src/test/order-adapters.unit.test.ts',
+  'src/test/realtime.unit.test.ts',
   'src/test/orders.api.test.ts',
   'src/test/admin-orders.api.test.ts',
   'src/test/reports.api.test.ts',
