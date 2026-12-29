@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   FilterPills,
+  LiveNotice,
   OrderStatusBadge,
   PageHeader,
   Pagination,
@@ -15,11 +16,11 @@ import {
   SampleDataBanner,
   Select,
   SkeletonRows,
-  StaleNotice,
   Table,
   Td,
   TextInput,
 } from '../../../src/components/ui';
+import { LIVE_REFRESH_MS, useAdminQuery } from '../../../src/hooks/useAdminQuery';
 import { useAdminQuery } from '../../../src/hooks/useAdminQuery';
 import { useAdminOrderRealtime } from '../../../src/hooks/useAdminOrderRealtime';
 import { ordersSource } from '../../../src/features/orders/source';
@@ -55,8 +56,9 @@ export default function OrdersPage() {
     page,
     limit: LIMIT,
   };
-  const orders = useAdminQuery(`orders:${JSON.stringify(filters)}`, token => ordersSource.list(token, filters));
-  useAdminOrderRealtime({ reloadOrders: orders.reload });
+  const orders = useAdminQuery(`orders:${JSON.stringify(filters)}`, token => ordersSource.list(token, filters), {
+    refreshMs: LIVE_REFRESH_MS,
+  });
 
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -66,7 +68,7 @@ export default function OrdersPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Orders" subtitle="All orders, newest first. Times are Asia/Colombo.">
-        {orders.stale && <StaleNotice />}
+        <LiveNotice updatedAt={orders.updatedAt} stale={orders.stale} />
       </PageHeader>
 
       {ordersSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_ORDERS_SOURCE=fixture to see live orders." />}

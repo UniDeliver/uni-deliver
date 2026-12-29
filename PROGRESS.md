@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-csv-export` · **Latest commit:** `4330a58`
+> **Last updated:** 2026-12-29 by M. Sharupan · **Branch:** `feature/SHA-3-auto-refresh` · **Latest commit:** `3897d4f`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-29 | M. Sharupan | SHA-3 on `feature/SHA-3-auto-refresh` (built on `feature/SHA-3-report-csv-export`): Overview and Orders refresh every 30 seconds, pause while the tab is hidden and keep the last data if a refresh fails. Checked in a browser against a mock API. |
 | 2026-12-27 | M. Sharupan | SHA-3 on `feature/SHA-3-report-csv-export` (built on `feature/SHA-3-report-feedback-api-tests`): Export CSV for the daily and rider reports through `GET /admin/reports/export`. Admin only, audited as `report.export`, no customer data. Checked in a browser against the real API. `npm test`: 54 passed. |
 | 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
 | 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |
