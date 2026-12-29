@@ -6,6 +6,8 @@ import { validateBody, validateQuery } from '../../middleware/validate';
 import { Role } from '@unideliver/shared';
 import {
   updateProfileSchema,
+  createAddressSchema,
+  updateAddressSchema,
   registerPushTokenSchema,
   createRiderSchema,
   updateUserStatusSchema,
@@ -22,6 +24,29 @@ usersRoutes.patch(
   authorize(Role.CUSTOMER, Role.RIDER, Role.ADMIN),
   validateBody(updateProfileSchema),
   UsersController.updateMe
+);
+
+usersRoutes.post(
+  '/me/addresses',
+  authenticate,
+  authorize(Role.CUSTOMER),
+  validateBody(createAddressSchema),
+  UsersController.addAddress
+);
+
+usersRoutes.patch(
+  '/me/addresses/:addressId',
+  authenticate,
+  authorize(Role.CUSTOMER),
+  validateBody(updateAddressSchema),
+  UsersController.updateAddress
+);
+
+usersRoutes.delete(
+  '/me/addresses/:addressId',
+  authenticate,
+  authorize(Role.CUSTOMER),
+  UsersController.deleteAddress
 );
 
 usersRoutes.post(
