@@ -16,7 +16,7 @@ import {
   SkeletonRows,
 } from '../../../../src/components/ui';
 import { useAdminQuery } from '../../../../src/hooks/useAdminQuery';
-import { ORDER_ACTIONS_LIVE, OrderActionSpec, allowedOrderActions } from '../../../../src/features/orders/actions';
+import { ORDER_ENDPOINTS_LIVE, OrderActionSpec, allowedOrderActions } from '../../../../src/features/orders/actions';
 import { OrderActionDialog } from '../../../../src/features/orders/OrderActionDialog';
 import { ordersSource } from '../../../../src/features/orders/source';
 import { formatDateTime, formatLkr, formatTime, humanize, minutesSince } from '../../../../src/lib/format';
@@ -44,7 +44,8 @@ export default function OrderDetailPage() {
   }
 
   const actions = allowedOrderActions(order.status, Boolean(order.riderId));
-  const actionsDisabled = ordersSource.isSample || !ORDER_ACTIONS_LIVE;
+  const isDisabled = (a: OrderActionSpec) => ordersSource.isSample || !ORDER_ENDPOINTS_LIVE[a.endpoint];
+  const waiting = actions.filter(isDisabled);
   const cancelled = order.status === OrderStatus.CANCELLED;
   const collected = order.payment.status === PaymentStatus.COLLECTED;
 
@@ -173,8 +174,8 @@ export default function OrderDetailPage() {
               <Button
                 key={a.id}
                 variant={a.danger ? 'danger' : 'secondary'}
-                disabled={actionsDisabled}
-                title={actionsDisabled ? `Needs ${a.owner}` : undefined}
+                disabled={isDisabled(a)}
+                title={isDisabled(a) ? `Needs ${a.owner}` : undefined}
                 onClick={() => setAction(a)}
               >
                 {a.label}
@@ -182,11 +183,11 @@ export default function OrderDetailPage() {
             ))}
           </div>
         )}
-        {actionsDisabled && actions.length > 0 && (
+        {waiting.length > 0 && (
           <p className="text-label text-outline">
             {ordersSource.isSample
               ? 'Actions are disabled on sample data.'
-              : 'Actions are disabled until the assignment (Subasinghe) and status (Uthkarsha) endpoints exist.'}
+              : `Not available yet: ${waiting.map(a => a.label).join(', ')}. The backend for this is not ready.`}
           </p>
         )}
       </Card>
