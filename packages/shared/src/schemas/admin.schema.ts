@@ -21,19 +21,29 @@ export function csvEnum<const T extends readonly [string, ...string[]]>(values: 
   );
 }
 
+const reportRangeFields = { from: localDateSchema, to: localDateSchema };
+
+function checkReportRange(val: { from: string; to: string }, ctx: z.RefinementCtx): void {
+  // zod still runs object refinements after a field fails; skip until both dates are valid.
+  if (!isLocalDate(val.from) || !isLocalDate(val.to)) return;
+  if (val.from > val.to) {
+    ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
+  } else if (localRangeDays(val.from, val.to) > REPORT_MAX_RANGE_DAYS) {
+    ctx.addIssue({ code: 'custom', path: ['to'], message: `Range is limited to ${REPORT_MAX_RANGE_DAYS} days` });
+  }
+}
+
 /** GET /admin/reports/summary */
-export const reportRangeQuerySchema = z
-  .object({ from: localDateSchema, to: localDateSchema })
-  .superRefine((val, ctx) => {
-    // zod still runs object refinements after a field fails; skip until both dates are valid.
-    if (!isLocalDate(val.from) || !isLocalDate(val.to)) return;
-    if (val.from > val.to) {
-      ctx.addIssue({ code: 'custom', path: ['from'], message: '`from` must not be after `to`' });
-    } else if (localRangeDays(val.from, val.to) > REPORT_MAX_RANGE_DAYS) {
-      ctx.addIssue({ code: 'custom', path: ['to'], message: `Range is limited to ${REPORT_MAX_RANGE_DAYS} days` });
-    }
-  });
+export const reportRangeQuerySchema = z.object(reportRangeFields).superRefine(checkReportRange);
 export type ReportRangeQuery = z.infer<typeof reportRangeQuerySchema>;
+
+/** GET /admin/reports/export: one report table as a CSV file. */
+export const REPORT_EXPORT_TABLES = ['daily', 'riders'] as const;
+export type ReportExportTable = (typeof REPORT_EXPORT_TABLES)[number];
+export const reportExportQuerySchema = z
+  .object({ ...reportRangeFields, table: z.enum(REPORT_EXPORT_TABLES).default('daily') })
+  .superRefine(checkReportRange);
+export type ReportExportQuery = z.infer<typeof reportExportQuerySchema>;
 
 export interface ReportSummaryResponse {
   summary: ReportSummary;
@@ -68,10 +78,45 @@ export const adminOrderListQuerySchema = z
   });
 export type AdminOrderListQuery = z.infer<typeof adminOrderListQuerySchema>;
 
+/** GET /admin/riders; `available` is a query-string boolean. */
+export const adminRiderListQuerySchema = z
+  .object({
+    available: z.enum(['true', 'false']).transform(value => value === 'true').optional(),
+  })
+  .strict();
+export type AdminRiderListQuery = z.infer<typeof adminRiderListQuerySchema>;
+
+const assignmentStatusSchema = z.enum([OrderStatus.ACCEPTED, OrderStatus.PREPARING]);
+
+/** PATCH /admin/orders/:id/assign; reassignment has stale-rider protection. */
+export const adminAssignOrderSchema = z.discriminatedUnion('expectedStatus', [
+  z
+    .object({
+      riderId: objectIdSchema,
+      expectedStatus: z.literal(OrderStatus.PENDING),
+    })
+    .strict(),
+  z
+    .object({
+      riderId: objectIdSchema,
+      expectedStatus: assignmentStatusSchema,
+      expectedRiderId: objectIdSchema,
+      reason: z.string().trim().min(3).max(240),
+    })
+    .strict(),
+]);
+export type AdminAssignOrderInput = z.infer<typeof adminAssignOrderSchema>;
+
 export interface PageMeta {
   page: number;
   limit: number;
   total: number;
+}
+
+export interface AdminRiderDto {
+  id: string;
+  name: string;
+  activeDeliveries: number;
 }
 
 /** One row of the admin order list. Money in LKR cents, instants as ISO strings. */

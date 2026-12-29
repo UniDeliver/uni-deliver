@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-feedback-api-tests` · **Latest commit:** `784a371`
+> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-csv-export` · **Latest commit:** `4330a58`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -404,13 +404,13 @@ Prerequisites: none
 Prerequisites: ALL-P1; SAR-2 auth contract; UTH-2 order contract
 
 **Work steps**
-- [ ] Rider navigation, profile view, request list and delivery detail screens. The `(rider)` route group and an `available` tab placeholder already exist and use shared auth.
+- [ ] Rider navigation, profile view, request list and delivery detail screens. Available, Active and Profile UI shells now use the shared app design system and rider tabs; active/request data remains disconnected because rider endpoints are not implemented.
 - [x] Reuse Saruhasan's identity/profile service (riders sign in through the same `/auth/login`; `rider.vehicleNo` / `isAvailable` on the user model)
 - [ ] Reuse Uthkarsha's order model
 - [ ] Assignment persistence and service interfaces
 - [ ] Contract fixtures for assignment controls for Sharupan
 - [ ] Role guards, minimal available-request fields, loading/empty/error states
-- [ ] Separate fixture mode from live mode; list incomplete dependencies
+- [ ] Separate fixture mode from live mode; list incomplete dependencies. No fake rider data is used; live request and assigned-delivery integration awaits the rider API and assigned-order response contract.
 
 **Completion checks**
 - [ ] Rider navigation lives in the shared Expo app and uses shared authentication (route group exists; real screens pending)
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-27 | M. Sharupan | SHA-3 on `feature/SHA-3-report-csv-export` (built on `feature/SHA-3-report-feedback-api-tests`): Export CSV for the daily and rider reports through `GET /admin/reports/export`. Admin only, audited as `report.export`, no customer data. Checked in a browser against the real API. `npm test`: 54 passed. |
 | 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
 | 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |
 | 2026-12-27 | M. Sharupan | SHA-2 on `feature/SHA-2-order-actions-reconciliation`: Assign/Reassign now choose a rider; Unassign removed (not allowed by `ORDER_TRANSITIONS`); new `/reconciliation` screen and correction form on **sample data**, with proposed payment types and tested reconciliation rules in `packages/shared`. Order buttons are still off. Adds a sidebar link, so it **needs Dilrukshi's review**. Needs agreement: rider list and `expectedRiderId` (Subasinghe), status request body (Uthkarsha), payment fields and state rules (Kirisshoban). `npm test`: 37 passed. |

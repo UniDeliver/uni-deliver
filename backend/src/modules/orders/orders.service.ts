@@ -6,10 +6,15 @@ import {
   CustomerOrderDto,
   CustomerOrderListItemDto,
   CustomerOrderListQuery,
+  RiderActiveOrderDto,
+  RiderAvailableOrderDto,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
   Role,
+  UpdateOrderStatusInput,
+  ACTIVE_DELIVERY_STATUSES,
+  canTransitionOrderStatus,
 } from '@unideliver/shared';
 import { IUser } from '../../models/user.model';
 import { IOrder, OrderModel } from '../../models/order.model';
@@ -94,6 +99,56 @@ function nextOrderNo(): string {
 }
 
 export class OrdersService {
+  private static toRiderActiveOrderDto(order: IOrder): RiderActiveOrderDto {
+    return {
+      id: String(order._id),
+      orderNo: order.orderNo,
+      restaurantName: order.restaurantName,
+      items: order.items.map(item => ({
+        menuItemId: String(item.menuItemId),
+        name: item.name,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+      })),
+      pricing: {
+        itemsSubtotal: order.pricing.itemsSubtotal,
+        deliveryFee: order.pricing.deliveryFee,
+        total: order.pricing.total,
+      },
+      deliveryAddress: {
+        label: order.deliveryAddress.label,
+        zoneName: order.deliveryAddress.zoneName,
+        addressLine1: order.deliveryAddress.addressLine1,
+        ...(order.deliveryAddress.landmark ? { landmark: order.deliveryAddress.landmark } : {}),
+        ...(order.deliveryAddress.instructions ? { instructions: order.deliveryAddress.instructions } : {}),
+      },
+      status: order.status,
+      statusHistory: order.statusHistory.map(entry => ({
+        status: entry.status,
+        at: entry.at.toISOString(),
+        byRole: entry.byRole,
+        ...(entry.note ? { note: entry.note } : {}),
+      })),
+      payment: {
+        method: order.payment.method,
+        status: order.payment.status,
+        expected: order.payment.expected,
+        amountCollected: order.payment.amountCollected,
+        collectedAt: order.payment.collectedAt?.toISOString() ?? null,
+      },
+      cancellation: order.cancellation
+        ? {
+            byRole: order.cancellation.byRole,
+            ...(order.cancellation.reason ? { reason: order.cancellation.reason } : {}),
+            at: order.cancellation.at.toISOString(),
+          }
+        : null,
+      placedAt: order.placedAt.toISOString(),
+      updatedAt: order.updatedAt.toISOString(),
+    };
+  }
+
   static async create(
     customer: IUser,
     input: CreateOrderInput,
@@ -281,5 +336,142 @@ export class OrdersService {
     const existing = await OrderModel.findOne({ _id: id, customerId: customer._id }).select('status');
     if (!existing) throw AppError.notFound('Order not found.');
     throw AppError.conflict('ORDER_NOT_CANCELLABLE', 'Only pending orders can be cancelled.');
+  }
+
+  static async listAvailableForRider(rider: IUser): Promise<RiderAvailableOrderDto[]> {
+    const orders = await OrderModel.find({
+      status: OrderStatus.PENDING,
+      riderId: null,
+      rejectedByRiderIds: { $ne: rider._id },
+    })
+      .sort({ placedAt: -1 });
+
+    return orders.map(order => ({
+      id: String(order._id),
+      orderNo: order.orderNo,
+      restaurantId: String(order.restaurantId),
+      restaurantName: order.restaurantName,
+      zoneName: order.deliveryAddress.zoneName,
+      itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
+      deliveryFee: order.pricing.deliveryFee,
+      total: order.pricing.total,
+      placedAt: order.placedAt.toISOString(),
+    }));
+  }
+
+  static async listActiveForRider(rider: IUser): Promise<RiderActiveOrderDto[]> {
+    const orders = await OrderModel.find({
+      riderId: rider._id,
+      status: { $in: ACTIVE_DELIVERY_STATUSES },
+    }).sort({ updatedAt: -1 });
+
+    return orders.map(order => this.toRiderActiveOrderDto(order));
+  }
+
+  static async getActiveByIdForRider(rider: IUser, id: string): Promise<RiderActiveOrderDto> {
+    if (!validId(id)) throw AppError.notFound('Order not found.');
+    const order = await OrderModel.findOne({
+      _id: id,
+      riderId: rider._id,
+      status: { $in: ACTIVE_DELIVERY_STATUSES },
+    });
+    if (!order) throw AppError.notFound('Order not found.');
+    return this.toRiderActiveOrderDto(order);
+  }
+
+  static async reject(rider: IUser, id: string): Promise<void> {
+    if (!validId(id)) throw AppError.notFound('Order not found.');
+
+    const existing = await OrderModel.findById(id).select(
+      'status riderId rejectedByRiderIds',
+    );
+    if (!existing) throw AppError.notFound('Order not found.');
+    if (
+      existing.status !== OrderStatus.PENDING
+      || existing.riderId !== null
+    ) {
+      throw AppError.conflict(
+        'ORDER_NOT_AVAILABLE',
+        'This order is no longer pending and available.',
+      );
+    }
+
+    if ((existing.rejectedByRiderIds ?? []).some(rejectedId => String(rejectedId) === String(rider._id))) {
+    return;
+    }
+
+    const rejected = await OrderModel.updateOne(
+    {
+      _id: id,
+      status: OrderStatus.PENDING,
+      riderId: null,
+      rejectedByRiderIds: { $ne: rider._id },
+    },
+    { $addToSet: { rejectedByRiderIds: rider._id } },
+    );
+    if (rejected.matchedCount !== 1) {
+    throw AppError.conflict(
+      'ORDER_NOT_AVAILABLE',
+      'This order is no longer pending and available.',
+    );
+    }
+  }
+
+  static async updateRiderStatus(
+    rider: IUser,
+    id: string,
+    input: UpdateOrderStatusInput,
+  ): Promise<void> {
+    if (!validId(id)) throw AppError.notFound('Order not found.');
+    if (
+      input.expectedStatus === OrderStatus.PENDING
+      || input.status === OrderStatus.ACCEPTED
+      || !canTransitionOrderStatus(input.expectedStatus, input.status, Role.RIDER)
+    ) {
+      throw AppError.conflict('INVALID_STATUS_TRANSITION', 'This delivery status transition is not allowed.');
+    }
+
+    const changedAt = new Date();
+    const updated = await OrderModel.findOneAndUpdate(
+      {
+        _id: id,
+        riderId: rider._id,
+        status: input.expectedStatus,
+        ...(input.status === OrderStatus.DELIVERED
+          ? { 'payment.status': PaymentStatus.COLLECTED }
+          : {}),
+      },
+      {
+        $set: { status: input.status },
+        $push: {
+          statusHistory: {
+            status: input.status,
+            at: changedAt,
+            byRole: Role.RIDER,
+            byUserId: rider._id,
+            ...(input.note ? { note: input.note } : {}),
+          },
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (updated) return;
+
+    const current = await OrderModel.findById(id).select('riderId status payment.status');
+    if (!current || String(current.riderId) !== String(rider._id)) {
+      throw AppError.notFound('Order not found.');
+    }
+    if (current.status === input.expectedStatus
+      && input.status === OrderStatus.DELIVERED
+      && current.payment.status !== PaymentStatus.COLLECTED) {
+      throw AppError.conflict(
+        'COD_COLLECTION_REQUIRED',
+        'Record COD collection before completing this delivery.',
+      );
+    }
+    throw AppError.conflict(
+      'ORDER_STATUS_STALE',
+      'The delivery status changed. Refresh the order before trying again.',
+    );
   }
 }
