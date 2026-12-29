@@ -193,6 +193,7 @@ const restaurantSnapshot = (
     'area' |
     'categories' |
     'imageUrl' |
+    'imagePublicId' |
     'isActive' |
     'isOpen' |
     'sortOrder'
@@ -204,6 +205,7 @@ const restaurantSnapshot = (
   area: restaurant.area,
   categories: [...restaurant.categories],
   imageUrl: restaurant.imageUrl,
+  imagePublicId: restaurant.imagePublicId,
   isActive: restaurant.isActive,
   isOpen: restaurant.isOpen,
   sortOrder: restaurant.sortOrder,
@@ -218,6 +220,7 @@ const menuItemSnapshot = (
     'category' |
     'price' |
     'imageUrl' |
+    'imagePublicId' |
     'isAvailable'
   >
 ): Record<string, unknown> => ({
@@ -227,6 +230,7 @@ const menuItemSnapshot = (
   category: item.category,
   price: item.price,
   imageUrl: item.imageUrl,
+  imagePublicId: item.imagePublicId,
   isAvailable: item.isAvailable,
 });
 

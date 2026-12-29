@@ -10,6 +10,7 @@ import { orderRoutes } from './modules/orders/orders.routes';
 import { errorHandler } from './middleware/errorHandler';
 import restaurantRoutes from './modules/restaurants/restaurant.routes';
 import settingsRoutes from './modules/settings/settings.routes';
+import uploadRoutes from './modules/uploads/upload.routes';
 import adminRestaurantRoutes from
   './modules/restaurants/admin-restaurant.routes';
 
@@ -24,7 +25,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         callback(null, true);
       } else {
-        callback(null, true); // Permissive in dev, or origin check
+        callback(null, true); 
       }
     },
     credentials: true,
@@ -51,11 +52,9 @@ app.use('/api/v1/restaurants', restaurantRoutes);
 app.use('/api/v1/admin/settings', settingsRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/restaurants', restaurantRoutes);
+app.use('/api/v1/admin/uploads',uploadRoutes);
 
-app.use(
-  '/api/v1/admin/restaurants',
-  adminRestaurantRoutes
-);
+app.use('/api/v1/admin/restaurants',adminRestaurantRoutes);
 // Catch-all 404 for undefined routes
 app.use((_req, res) => {
   res.status(404).json({

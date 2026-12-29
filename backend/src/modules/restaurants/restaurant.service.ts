@@ -138,16 +138,30 @@ export const updateRestaurant = async (
   data: UpdateRestaurantInput
 ) => {
 
+  const { imageUrl, imagePublicId, ...fields } = data;
   const updates = {
-    ...data,
+    ...fields,
     ...(data.isActive === false && {
       isOpen: false,
     }),
+    ...(typeof imageUrl === 'string' && {
+      imageUrl,
+      ...(imagePublicId !== undefined && { imagePublicId }),
+    }),
   };
+
+  const unset = imageUrl === null
+    ? { imageUrl: 1, imagePublicId: 1 }
+    : typeof imageUrl === 'string' && imagePublicId === undefined
+      ? { imagePublicId: 1 }
+      : undefined;
 
   return RestaurantModel.findByIdAndUpdate(
     id,
-    { $set: updates },
+    {
+      ...(Object.keys(updates).length > 0 && { $set: updates }),
+      ...(unset && { $unset: unset }),
+    },
     {
       new: true,
       runValidators: true,
@@ -285,13 +299,28 @@ export const updateMenuItem = async (
     } as const;
   }
 
+  const { imageUrl, imagePublicId, ...fields } = data;
+  const updates = {
+    ...fields,
+    ...(typeof imageUrl === 'string' && {
+      imageUrl,
+      ...(imagePublicId !== undefined && { imagePublicId }),
+    }),
+  };
+  const unset = imageUrl === null
+    ? { imageUrl: 1, imagePublicId: 1 }
+    : typeof imageUrl === 'string' && imagePublicId === undefined
+      ? { imagePublicId: 1 }
+      : undefined;
+
   const item = await MenuItemModel.findOneAndUpdate(
     {
       _id: itemId,
       restaurantId,
     },
     {
-      $set: data,
+      ...(Object.keys(updates).length > 0 && { $set: updates }),
+      ...(unset && { $unset: unset }),
     },
     {
       new: true,
