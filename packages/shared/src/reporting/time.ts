@@ -46,6 +46,11 @@ export function toLocalDate(instant: Date | string | number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+/** Local hour of the day (0–23, Asia/Colombo) of an instant. */
+export function toLocalHour(instant: Date | string | number): number {
+  return new Date(new Date(instant).getTime() + OFFSET_MS).getUTCHours();
+}
+
 /** Every local date from `from` to `to` inclusive. */
 export function eachLocalDate(from: string, to: string): string[] {
   const { start, end } = localRangeUtc(from, to);

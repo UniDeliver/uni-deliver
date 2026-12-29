@@ -111,6 +111,7 @@ test('seeded orders give the worked example totals, and food cash is not platfor
     [['Kasun', 2], ['Nimal', 1]],
   );
   assert.equal(body.data.live.inProgress, 1);
+  assert.deepEqual(body.data.placedByHour, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
 });
 
 test('an order delivered after midnight counts on the delivery day', async () => {
