@@ -5,9 +5,10 @@ import { useAdminAuth } from '../../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
+import { AdminRealtimeProvider, useAdminRealtime } from '../../src/context/AdminRealtimeContext';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { adminUser, isLoading, logout } = useAdminAuth();
+  const { adminUser, token, isLoading, logout } = useAdminAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -29,7 +30,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
+  return (
+    <AdminRealtimeProvider token={token} role={adminUser.role}>
+      <DashboardShell adminUser={adminUser} logout={logout}>
+        {children}
+      </DashboardShell>
+    </AdminRealtimeProvider>
+  );
+}
 
+function DashboardShell({
+  adminUser,
+  logout,
+  children,
+}: {
+  adminUser: NonNullable<ReturnType<typeof useAdminAuth>['adminUser']>;
+  logout: ReturnType<typeof useAdminAuth>['logout'];
+  children: React.ReactNode;
+}) {
   return (
     <div className="min-h-screen flex bg-slate-950 text-slate-100">
       {/* Sidebar */}
@@ -76,10 +94,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Main Content Area */}
       <main className="flex-1 ml-64 p-8 overflow-y-auto">
+        <RealtimeStatus />
         <Suspense fallback={<span className="block w-6 h-6 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />}>
           {children}
         </Suspense>
       </main>
+    </div>
+  );
+}
+
+function RealtimeStatus() {
+  const { connectionStatus } = useAdminRealtime();
+  if (connectionStatus === 'connected') return null;
+
+  return (
+    <div role="status" className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+      Live order updates are {connectionStatus === 'connecting' ? 'connecting' : 'disconnected'}; use the page refresh controls if needed.
     </div>
   );
 }
