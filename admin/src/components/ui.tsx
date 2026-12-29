@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { OrderStatus, PaymentStatus } from '@unideliver/shared';
-import { humanize } from '../lib/format';
+import { formatClock, humanize } from '../lib/format';
 import { Icon, IconName } from './icons';
 
 /** Small building blocks for the SHA-2 admin pages, in the Stitch "Campus Hearth" style (tokens in app/globals.css). */
@@ -100,6 +100,16 @@ export function ErrorState({ error, onRetry, what }: { error: Error; onRetry: ()
 
 export function StaleNotice() {
   return <span className="text-xs font-semibold text-warn">Showing last loaded data (stale)</span>;
+}
+
+/** For pages that refresh by themselves: how old the data is, and whether the last refresh failed. */
+export function LiveNotice({ updatedAt, stale }: { updatedAt: number | null; stale: boolean }) {
+  if (updatedAt === null) return null;
+  return (
+    <span className={`text-xs tabular-nums ${stale ? 'font-semibold text-warn' : 'text-ink-soft'}`}>
+      {stale ? `Couldn't refresh. Showing data from ${formatClock(updatedAt)}` : `Updated ${formatClock(updatedAt)} · refreshes automatically`}
+    </span>
+  );
 }
 
 export function EmptyState({ children }: { children: React.ReactNode }) {
