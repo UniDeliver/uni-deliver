@@ -718,7 +718,7 @@ Started before its prerequisites with the parts that need no other owner: `featu
 Prerequisites: SHA-2; SAR-2; UTH-3; SUB-2; KIR-2
 
 **Work steps**
-- [ ] Live order monitoring, preparing/acceptance controls, rider assignment UI, daily summaries, delivery-performance reports
+- [ ] Live order monitoring, preparing/acceptance controls, rider assignment UI, daily summaries, delivery-performance reports (the Overview also charts today's orders by hour, from `placedByHour` in `GET /admin/reports/summary`)
 - [ ] Invoke agreed order/delivery services and authorize every action
 - [x] Feedback API, admin queue, responses/status changes, audit entries (built in SHA-2, tested in `backend/src/test/feedback.api.test.ts`)
 - [ ] Metrics from authoritative records with pagination and date boundaries
