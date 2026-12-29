@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { UsersController } from './users.controller';
 import { authenticate } from '../../middleware/authenticate';
 import { authorize } from '../../middleware/authorize';
-import { validateBody } from '../../middleware/validate';
+import { validateBody, validateQuery } from '../../middleware/validate';
 import { Role } from '@unideliver/shared';
 import {
   updateProfileSchema,
   registerPushTokenSchema,
   createRiderSchema,
   updateUserStatusSchema,
+  adminRiderListQuerySchema,
 } from '@unideliver/shared';
 
 export const usersRoutes = Router();
@@ -39,6 +40,14 @@ usersRoutes.delete(
 );
 
 // /api/v1/admin/users and /api/v1/admin/riders routes (admin only)
+adminUsersRoutes.get(
+  '/riders',
+  authenticate,
+  authorize(Role.ADMIN),
+  validateQuery(adminRiderListQuerySchema),
+  UsersController.listRiders
+);
+
 adminUsersRoutes.get(
   '/users',
   authenticate,

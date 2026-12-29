@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
+import AdminOverviewPage from './(dashboard)/page';
+import DashboardLayout from './(dashboard)/layout';
 
 export default function AdminRootRedirect() {
   const { adminUser, isLoading } = useAdminAuth();
@@ -21,16 +23,13 @@ export default function AdminRootRedirect() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <span className="w-8 h-8 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+      <div className="min-h-screen bg-surface flex items-center justify-center">
+        <span className="w-8 h-8 border-4 border-brand/20 border-t-brand rounded-full animate-spin" />
       </div>
     );
   }
 
   if (adminUser && adminUser.role === Role.ADMIN) {
-    // Dynamically render dashboard page
-    const AdminOverviewPage = require('./(dashboard)/page').default;
-    const DashboardLayout = require('./(dashboard)/layout').default;
     return (
       <DashboardLayout>
         <AdminOverviewPage />

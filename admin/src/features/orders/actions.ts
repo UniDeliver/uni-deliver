@@ -1,4 +1,4 @@
-import { OrderStatus } from '@unideliver/shared';
+import { AdminAvailableRiderDto, OrderStatus } from '@unideliver/shared';
 import { adminApiClient } from '../../lib/api';
 
 /**
@@ -9,31 +9,50 @@ import { adminApiClient } from '../../lib/api';
  * stale screen gets a 409 instead of overwriting a newer change.
  */
 
-export type OrderActionId = 'assign' | 'reassign' | 'unassign' | 'mark_preparing' | 'cancel' | 'advance';
+/**
+ * Which backend endpoints the buttons may use. Each owner's part is turned on separately: set it to
+ * true once that endpoint is merged into `develop`.
+ */
+export const ORDER_ENDPOINTS_LIVE = {
+  /** PATCH /admin/orders/:id/assign and GET /admin/riders?available=true: Subasinghe (SUB-1). */
+  assignment: false,
+  /** PATCH /admin/orders/:id/status: Uthkarsha (UTH-1). */
+  status: false,
+};
+
+export type OrderActionId = 'assign' | 'reassign' | 'mark_preparing' | 'cancel' | 'advance';
 
 export interface OrderActionSpec {
   id: OrderActionId;
   label: string;
   owner: 'Subasinghe (SUB-1)' | 'Uthkarsha (UTH-1)';
+  /** The endpoint this action needs. */
+  endpoint: keyof typeof ORDER_ENDPOINTS_LIVE;
   reasonRequired: boolean;
+  /** The admin must choose a rider before confirming. */
+  needsRider?: boolean;
   danger?: boolean;
 }
 
 const SPECS: Record<OrderActionId, OrderActionSpec> = {
-  assign: { id: 'assign', label: 'Assign rider', owner: 'Subasinghe (SUB-1)', reasonRequired: false },
-  reassign: { id: 'reassign', label: 'Reassign rider', owner: 'Subasinghe (SUB-1)', reasonRequired: true },
-  unassign: { id: 'unassign', label: 'Unassign rider', owner: 'Uthkarsha (UTH-1)', reasonRequired: true },
-  mark_preparing: { id: 'mark_preparing', label: 'Mark preparing', owner: 'Uthkarsha (UTH-1)', reasonRequired: false },
-  cancel: { id: 'cancel', label: 'Cancel order', owner: 'Uthkarsha (UTH-1)', reasonRequired: true, danger: true },
-  advance: { id: 'advance', label: 'Advance status', owner: 'Uthkarsha (UTH-1)', reasonRequired: true },
+  assign: { id: 'assign', label: 'Assign rider', owner: 'Subasinghe (SUB-1)', endpoint: 'assignment', reasonRequired: false, needsRider: true },
+  reassign: { id: 'reassign', label: 'Reassign rider', owner: 'Subasinghe (SUB-1)', endpoint: 'assignment', reasonRequired: true, needsRider: true },
+  mark_preparing: { id: 'mark_preparing', label: 'Mark preparing', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: false },
+  cancel: { id: 'cancel', label: 'Cancel order', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: true, danger: true },
+  advance: { id: 'advance', label: 'Advance status', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: true },
 };
 
-/** Which actions the admin may try for an order in `status` (§2 "Shown when"). */
+/**
+ * Which actions the admin may try for an order in `status` (§2 "Shown when").
+ *
+ * There is no "unassign": `ORDER_TRANSITIONS` in @unideliver/shared does not allow
+ * accepted → pending. Use reassign instead.
+ */
 export function allowedOrderActions(status: OrderStatus, hasRider: boolean): OrderActionSpec[] {
   const ids: OrderActionId[] = [];
   if (status === OrderStatus.PENDING && !hasRider) ids.push('assign');
-  if (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('reassign');
-  if (status === OrderStatus.ACCEPTED) ids.push('unassign', 'mark_preparing');
+  if (hasRider && (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING)) ids.push('reassign');
+  if (status === OrderStatus.ACCEPTED) ids.push('mark_preparing');
   if (status === OrderStatus.PREPARING || status === OrderStatus.PICKED_UP) ids.push('advance');
   if (status === OrderStatus.PENDING || status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('cancel');
   return ids.map(id => SPECS[id]);
@@ -48,10 +67,16 @@ export interface OrderActionInput {
   orderId: string;
   expectedStatus: OrderStatus;
   reason?: string;
+  /** The rider to give the order to (assign and reassign). */
   riderId?: string;
+  expectedRiderId?: string;
 }
 
-/** Calls the owning service. The endpoints do not exist yet; see §5 of the operations spec. */
+/** Riders the admin can choose from. */
+export const listAvailableRiders = (token: string | null) =>
+  adminApiClient<AdminAvailableRiderDto[]>('/admin/riders?available=true', token);
+
+/** Calls the owning service; see §5 of the operations spec. */
 export async function runOrderAction(token: string | null, action: OrderActionId, input: OrderActionInput): Promise<void> {
   const id = encodeURIComponent(input.orderId);
   const send = (path: string, body: object) =>
@@ -60,10 +85,15 @@ export async function runOrderAction(token: string | null, action: OrderActionId
   switch (action) {
     case 'assign':
     case 'reassign':
-      await send(`/admin/orders/${id}/assign`, { riderId: input.riderId, expectedStatus: input.expectedStatus, reason: input.reason });
-      return;
-    case 'unassign':
-      await send(`/admin/orders/${id}/status`, { to: OrderStatus.PENDING, expectedStatus: input.expectedStatus, reason: input.reason });
+      if (!input.riderId) throw new Error('Choose an eligible rider before assigning this order.');
+      await send(`/admin/orders/${id}/assign`, {
+        riderId: input.riderId,
+        expectedStatus: input.expectedStatus,
+        ...(action === 'reassign' ? {
+          expectedRiderId: input.expectedRiderId,
+          reason: input.reason,
+        } : {}),
+      });
       return;
     case 'mark_preparing':
       await send(`/admin/orders/${id}/status`, { to: OrderStatus.PREPARING, expectedStatus: input.expectedStatus });

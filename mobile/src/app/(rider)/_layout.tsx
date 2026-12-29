@@ -3,6 +3,7 @@ import { Stack, Redirect } from 'expo-router';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { useAuth } from '@/features/auth';
 import { Role } from '@unideliver/shared';
+import { Brand } from '@/theme/brand';
 
 export default function RiderLayout() {
   const { user, isLoading } = useAuth();
@@ -10,7 +11,7 @@ export default function RiderLayout() {
   if (isLoading) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color="#FF6B00" />
+        <ActivityIndicator size="large" color={Brand.green} />
       </View>
     );
   }
@@ -25,7 +26,7 @@ export default function RiderLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0B0F19' } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.cream } }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
   );
@@ -34,7 +35,7 @@ export default function RiderLayout() {
 const styles = StyleSheet.create({
   loading: {
     flex: 1,
-    backgroundColor: '#0B0F19',
+    backgroundColor: Brand.cream,
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -82,3 +82,19 @@ export interface RiderAvailableOrderDto {
   total: number;
   placedAt: string;
 }
+
+/** Safe delivery projection for a rider who is currently assigned to the order. */
+export interface RiderActiveOrderDto {
+  id: string;
+  orderNo: string;
+  restaurantName: string;
+  items: OrderItemSnapshotDto[];
+  pricing: OrderPricingSnapshotDto;
+  deliveryAddress: OrderDeliveryAddressDto;
+  status: OrderStatus;
+  statusHistory: OrderStatusHistoryEntryDto[];
+  payment: OrderPaymentSnapshotDto;
+  cancellation: OrderCancellationDto | null;
+  placedAt: string;
+  updatedAt: string;
+}

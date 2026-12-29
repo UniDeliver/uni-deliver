@@ -1,8 +1,20 @@
+import mongoose from 'mongoose';
 import { UserModel, IUser } from '../../models/user.model';
-import { Role, AccountStatus, UserDto, UpdateProfileInput, CreateRiderInput, UpdateUserStatusInput } from '@unideliver/shared';
+import {
+  ACTIVE_DELIVERY_STATUSES,
+  AccountStatus,
+  AdminRiderDto,
+  AdminRiderListQuery,
+  CreateRiderInput,
+  Role,
+  UpdateProfileInput,
+  UpdateUserStatusInput,
+  UserDto,
+} from '@unideliver/shared';
 import { AppError } from '../../utils/errors';
 import { AuthService } from '../auth/auth.service';
 import { hashPassword } from '../../utils/password';
+import { OrderModel } from '../../models/order.model';
 
 export class UsersService {
   /**
@@ -83,6 +95,42 @@ export class UsersService {
       users: users.map(u => AuthService.formatUserResponse(u)),
       total: users.length,
     };
+  }
+
+  /**
+   * Admin rider picker. Project only the fields needed by assignment and count live deliveries.
+   */
+  static async listRiders(query: AdminRiderListQuery): Promise<AdminRiderDto[]> {
+    const filter: Record<string, unknown> = {
+      role: Role.RIDER,
+      status: AccountStatus.ACTIVE,
+    };
+    if (query.available !== undefined) filter['rider.isAvailable'] = query.available;
+
+    const riders = await UserModel.find(filter).select('_id name').lean();
+    if (riders.length === 0) return [];
+
+    const deliveryCounts = await OrderModel.aggregate<{
+      _id: mongoose.Types.ObjectId;
+      activeDeliveries: number;
+    }>([
+      {
+        $match: {
+          riderId: { $in: riders.map(rider => rider._id) },
+          status: { $in: ACTIVE_DELIVERY_STATUSES },
+        },
+      },
+      { $group: { _id: '$riderId', activeDeliveries: { $sum: 1 } } },
+    ]);
+    const countsByRiderId = new Map(
+      deliveryCounts.map(({ _id, activeDeliveries }) => [String(_id), activeDeliveries]),
+    );
+
+    return riders.map(rider => ({
+      id: String(rider._id),
+      name: rider.name,
+      activeDeliveries: countsByRiderId.get(String(rider._id)) ?? 0,
+    }));
   }
 
   /**
