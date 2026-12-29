@@ -73,11 +73,15 @@ A `409` shows "This order changed. Refresh to see the latest state." and reloads
 | Advance status (override) | `preparing` → `picked_up` → `out_for_delivery` | `PATCH /admin/orders/:id/status` | `{ to, expectedStatus, reason }` | `order.status.update` |
 
 - **Reason is required** for reassign, cancel and any override (3–240 characters).
-- `expectedRiderId` is the rider shown when the admin pressed Reassign. The name is **proposed**; to be agreed with Subasinghe.
+- `expectedRiderId` is the rider shown when the admin pressed Reassign. Subasinghe's assignment
+  contract uses the same name, and a rider who has changed since gives a `409`.
 - **No Unassign button.** `ORDER_TRANSITIONS` (`packages/shared`) does not allow `accepted → pending`, although
   `architecture.md` §9 lists it. Admins use Reassign. Uthkarsha to confirm which one is right.
 - **Open with Uthkarsha:** the status body above uses `to`/`reason`, but the shared status schema uses `status`/`note` and
-  has no `expectedStatus`. One shape must be agreed before the buttons are turned on.
+  has no `expectedStatus`. One shape must be agreed before the status buttons are turned on.
+- **Turning buttons on:** `ORDER_ENDPOINTS_LIVE` in `admin/src/features/orders/actions.ts` has one switch for
+  `assignment` (Assign, Reassign) and one for `status` (Mark preparing, Advance, Cancel). Set each to `true` once its
+  endpoint is in `develop`.
 - Cancel and override need a confirmation dialog that names the order number.
 - The rider picker lists only **active** riders who are online, with their current number of active deliveries.
   Data comes from Subasinghe's `GET /admin/riders?available=true`.

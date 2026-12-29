@@ -16,6 +16,7 @@ import {
   SkeletonRows,
 } from '../../../../src/components/ui';
 import { useAdminQuery } from '../../../../src/hooks/useAdminQuery';
+import { ORDER_ENDPOINTS_LIVE, OrderActionSpec, allowedOrderActions } from '../../../../src/features/orders/actions';
 import { useAdminOrderRealtime } from '../../../../src/hooks/useAdminOrderRealtime';
 import { AdminApiError } from '../../../../src/lib/api';
 import { OrderActionSpec, allowedOrderActions, runOrderAction } from '../../../../src/features/orders/actions';
@@ -88,7 +89,8 @@ export default function OrderDetailPage() {
   }
 
   const actions = allowedOrderActions(order.status, Boolean(order.riderId));
-  const actionsDisabled = ordersSource.isSample || !ORDER_ACTIONS_LIVE;
+  const isDisabled = (a: OrderActionSpec) => ordersSource.isSample || !ORDER_ENDPOINTS_LIVE[a.endpoint];
+  const waiting = actions.filter(isDisabled);
   const cancelled = order.status === OrderStatus.CANCELLED;
   const collected = order.payment.status === PaymentStatus.COLLECTED;
 
@@ -217,25 +219,20 @@ export default function OrderDetailPage() {
               <Button
                 key={a.id}
                 variant={a.danger ? 'danger' : 'secondary'}
-                disabled={ordersSource.isSample}
-                title={ordersSource.isSample ? `Needs ${a.owner}` : undefined}
-                onClick={() => {
-                  setReason('');
-                  setSelectedRiderId('');
-                  if (a.id === 'assign' || a.id === 'reassign') riderPicker.reload();
-                  setAction(a);
-                }}
+                disabled={isDisabled(a)}
+                title={isDisabled(a) ? `Needs ${a.owner}` : undefined}
+                onClick={() => setAction(a)}
               >
                 {a.label}
               </Button>
             ))}
           </div>
         )}
-        {actionsDisabled && actions.length > 0 && (
+        {waiting.length > 0 && (
           <p className="text-label text-outline">
             {ordersSource.isSample
               ? 'Actions are disabled on sample data.'
-              : 'Actions are disabled until the assignment (Subasinghe) and status (Uthkarsha) endpoints exist.'}
+              : `Not available yet: ${waiting.map(a => a.label).join(', ')}. The backend for this is not ready.`}
           </p>
         )}
       </Card>
