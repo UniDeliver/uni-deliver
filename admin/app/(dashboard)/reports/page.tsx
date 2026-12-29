@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { REPORT_MAX_RANGE_DAYS, localRangeDays, reportRangeQuerySchema } from '@unideliver/shared';
+import { REPORT_MAX_RANGE_DAYS, ReportExportTable, localRangeDays, reportRangeQuerySchema } from '@unideliver/shared';
 import {
   Button,
   Card,
@@ -16,6 +16,7 @@ import {
   Td,
   TextInput,
 } from '../../../src/components/ui';
+import { useAdminAuth } from '../../../src/context/AdminAuthContext';
 import { useAdminQuery } from '../../../src/hooks/useAdminQuery';
 import { reportsApi } from '../../../src/features/reports/api';
 import {
@@ -37,6 +38,28 @@ export default function ReportsPage() {
   const valid = reportRangeQuerySchema.safeParse({ from, to });
   const report = useAdminQuery(valid.success ? `report:${from}:${to}` : null, token => reportsApi.summary(token, from, to));
   const s = report.data?.summary;
+
+  const { token } = useAdminAuth();
+  const [exporting, setExporting] = useState<ReportExportTable | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function exportCsv(table: ReportExportTable) {
+    setExporting(table);
+    setExportError(null);
+    try {
+      await reportsApi.exportCsv(token, table, from, to);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : 'Please try again.');
+    } finally {
+      setExporting(null);
+    }
+  }
+
+  const exportButton = (table: ReportExportTable, label: string) => (
+    <Button aria-label={`Export ${label} as CSV`} disabled={!valid.success || !report.data || exporting !== null} onClick={() => exportCsv(table)}>
+      {exporting === table ? 'Exporting…' : 'Export CSV'}
+    </Button>
+  );
 
   const preset = (days: number) => {
     setTo(today);
@@ -69,6 +92,12 @@ export default function ReportsPage() {
         </div>
       )}
       {report.error && <ErrorState error={report.error} onRetry={report.reload} what="the report" />}
+
+      {exportError && (
+        <div role="alert" className="px-4 py-2.5 rounded-xl bg-danger-container text-on-danger-container text-label">
+          Couldn&apos;t export the report. {exportError}
+        </div>
+      )}
 
       {valid.success && (
         <p className="text-label text-outline">
@@ -109,7 +138,7 @@ export default function ReportsPage() {
         </div>
       )}
 
-      <Card title="Daily breakdown">
+      <Card title="Daily breakdown" action={exportButton('daily', 'daily breakdown')}>
         {!report.data ? (
           <SkeletonRows rows={4} />
         ) : s && s.volume.placed === 0 && s.volume.delivered === 0 && s.volume.cancelled === 0 ? (
@@ -134,7 +163,7 @@ export default function ReportsPage() {
         )}
       </Card>
 
-      <Card title="Riders">
+      <Card title="Riders" action={exportButton('riders', 'riders')}>
         {!s ? (
           <SkeletonRows rows={3} />
         ) : s.riders.length === 0 ? (

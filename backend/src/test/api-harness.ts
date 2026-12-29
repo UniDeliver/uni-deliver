@@ -49,13 +49,14 @@ export class ApiHarness {
   }
 
   /** Calls the API as `user`, or without a token when it is null. */
-  async call(user: IUser | null, method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
+  async call(user: IUser | null, method: string, path: string, body?: unknown): Promise<{ status: number; headers: Headers; body: any }> {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (user) {
       const token = jwt.sign({ sub: String(user._id) }, env.JWT_SECRET, { issuer: 'unideliver-api', expiresIn: '5m' });
       headers.authorization = `Bearer ${token}`;
     }
     const res = await fetch(`${this.baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
+    const isJson = res.headers.get('content-type')?.includes('application/json');
+    return { status: res.status, headers: res.headers, body: isJson ? await res.json() : await res.text() };
   }
 }

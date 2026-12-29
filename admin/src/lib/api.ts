@@ -50,14 +50,31 @@ export async function adminApiClient<T>(
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data: ApiResponse<T> = isJson ? await response.json() : null;
 
-  if (!response.ok) {
-    const errorCode = data?.error?.code || 'UNKNOWN_ERROR';
-    const errorMessage = data?.error?.message || `Request failed with status ${response.status}`;
-    throw new AdminApiError(errorMessage, errorCode, response.status, data?.error?.details);
-  }
+  if (!response.ok) throw toApiError(response, data);
 
   if (keepEnvelope) return data as unknown as T;
   return (data as any)?.data !== undefined ? ((data as any).data as T) : (data as unknown as T);
+}
+
+function toApiError(response: Response, data: ApiResponse<unknown> | null): AdminApiError {
+  const message = data?.error?.message || `Request failed with status ${response.status}`;
+  return new AdminApiError(message, data?.error?.code || 'UNKNOWN_ERROR', response.status, data?.error?.details);
+}
+
+/** Fetches a file with the admin's token and saves it as `filename`. */
+export async function adminApiDownload(endpoint: string, token: string | null, filename: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!response.ok) throw toApiError(response, await response.json().catch(() => null));
+
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  // Give the browser time to start the download before the file is released.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export const adminAuthApi = {
