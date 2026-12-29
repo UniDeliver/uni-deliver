@@ -3,7 +3,7 @@
 **Owner:** H.M.C.B. Subasinghe  
 **Reviewer:** R. Kirisshoban  
 **Related owners:** H.K.A. Uthkarsha (orders/lifecycle), M. Sharupan (admin operations)  
-**Status:** Admin assignment decisions confirmed; rider lifecycle, rejection persistence, assigned-order projection and COD decisions remain open with their respective owners.
+**Status:** Admin assignment, rider acceptance/status updates, rejection persistence, available/active projections and rider mobile list states are implemented. COD collection and the exact `itemCount` meaning remain owner-blocked.
 
 This contract reuses the canonical `OrderModel`, `OrderStatus`, and shared order DTOs. It does not define a second order model or copy shared types. A documented API or proposal is not considered implemented until its route and service exist in the backend.
 
@@ -22,8 +22,8 @@ This contract reuses the canonical `OrderModel`, `OrderStatus`, and shared order
 
 ### Documented, but not implemented
 
-- `architecture.md` §7.5 lists rider available, accept, reject, active-order, status-update and collect-payment endpoints. Accept and status-update are implemented; the available/active/detail/reject/collect-payment endpoints remain absent.
-- `architecture.md` §8.4 lists `rejectedByRiderIds`, but that field is **not present** in the canonical model or shared order type.
+- `architecture.md` §7.5 lists rider available, accept, reject, active-order, status-update and collect-payment endpoints. Available, accept, reject, active/detail and status-update endpoints are implemented; COD collection remains outside this change.
+- `architecture.md` §8.4 lists `rejectedByRiderIds`; it is now persisted on the canonical `OrderModel`.
 - `architecture.md` §9 describes atomic acceptance and conditional status updates.
 - `docs/admin/SHA-1-operations-and-reconciliation.md` §2 proposes admin assign/reassign request shapes and requires `expectedStatus`.
 
@@ -189,7 +189,7 @@ POST /api/v1/rider/orders/:id/reject
 Authorization: Bearer <rider-token>
 ```
 
-Architecture proposes that rejection records the current rider in `rejectedByRiderIds`, leaves the order pending/unassigned, and hides it only for that rider. The field is absent from the model, so this behavior is blocked until the persistence contract is approved and implemented. No rejection reason or request body is specified.
+Rejection records the authenticated rider in `rejectedByRiderIds`, leaves the order pending/unassigned, and hides it only for that rider. The implemented request is a strict empty JSON object and repeated rejection is idempotent. No rejection reason is persisted.
 
 No canonical reject success response is defined. The service should return a success envelope only after a durable rejection has been recorded; repeated rejection behavior (idempotent success versus conflict) needs agreement.
 
@@ -387,8 +387,7 @@ Use synthetic customer/test data; do not put real customer details in test outpu
 
 ### Uthkarsha — UTH-1/UTH-2
 
-1. Add and own persistence for `rejectedByRiderIds` on the existing `OrderModel`, or approve another existing-store design. The architecture currently mentions the field but the model does not contain it.
-2. Confirm whether `itemCount` means distinct line items or the sum of item quantities.
+1. Confirm whether `itemCount` means distinct line items or the sum of item quantities. The current implementation uses the sum of item quantities; it remains an owner decision.
 3. Reconcile `toRiderOrderSummary` output with `RiderAvailableOrderDto`; confirm which representation the endpoint must return without expanding the shared type arbitrarily.
 4. Approve an assigned-rider order projection. `OrderDto` includes `customerId` and `idempotencyKey` and must not be returned wholesale.
 5. Decide whether an assigned rider may receive customer name/phone, which address components they may see, and when they become visible.

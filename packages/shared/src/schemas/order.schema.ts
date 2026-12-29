@@ -57,6 +57,9 @@ export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 /** POST /api/v1/rider/orders/:id/accept; identity comes from the authenticated rider. */
 export const acceptRiderOrderSchema = z.object({}).strict();
 
+/** POST /api/v1/rider/orders/:id/reject; identity comes from the authenticated rider. */
+export const rejectRiderOrderSchema = z.object({}).strict();
+
 /** PATCH /api/v1/rider/orders/:id/status; identity comes from the authenticated rider. */
 export const updateOrderStatusSchema = z
   .object({

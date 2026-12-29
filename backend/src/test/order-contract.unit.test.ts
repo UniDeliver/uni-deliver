@@ -13,6 +13,7 @@ import {
   orderDeliveryAddressSchema,
   orderItemInputSchema,
   updateOrderStatusSchema,
+  rejectRiderOrderSchema,
 } from '@unideliver/shared';
 
 const menuItemId = '65f1a2b3c4d5e6f7a8b9c0d2';
@@ -204,4 +205,9 @@ test('admin assignment contract distinguishes first assignment from stale-safe r
 test('rider acceptance only accepts an empty request body', () => {
   assert.deepStrictEqual(acceptRiderOrderSchema.parse({}), {});
   assert.ok(!acceptRiderOrderSchema.safeParse({ riderId: '65f1a2b3c4d5e6f7a8b9c0d2' }).success);
+});
+
+test('rider rejection only accepts an empty request body', () => {
+  assert.deepStrictEqual(rejectRiderOrderSchema.parse({}), {});
+  assert.ok(!rejectRiderOrderSchema.safeParse({ riderId: '65f1a2b3c4d5e6f7a8b9c0d2' }).success);
 });

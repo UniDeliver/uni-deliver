@@ -521,6 +521,65 @@ test('rider acceptance and customer cancellation through their APIs cannot both 
   assert.strictEqual(accepted, Boolean(current?.riderId));
 });
 
+test('rider available and reject APIs preserve privacy and rejection persistence', async () => {
+  const rider = await createRider();
+  const otherRider = await createRider();
+  const order = await createStoredOrder();
+  const availableEndpoint = `${apiBaseUrl}/rider/orders/available`;
+
+  assert.strictEqual((await request(availableEndpoint, {}, null)).status, 401);
+  assert.strictEqual((await request(availableEndpoint)).status, 403);
+
+  const initial = await request(availableEndpoint, {}, tokenFor(rider));
+  const initialBody = await initial.json() as { data: { items: Record<string, unknown>[] } };
+  assert.strictEqual(initial.status, 200);
+  assert.strictEqual(initialBody.data.items.length, 1);
+  assert.deepStrictEqual(
+    Object.keys(initialBody.data.items[0]).sort(),
+    ['deliveryFee', 'id', 'itemCount', 'orderNo', 'placedAt', 'restaurantId', 'restaurantName', 'total', 'zoneName'],
+  );
+  const serialized = JSON.stringify(initialBody.data);
+  for (const privateValue of ['Test address', 'Private test instruction', 'customer', 'requestFingerprint']) {
+    assert.strictEqual(serialized.includes(privateValue), false);
+  }
+
+  const rejectEndpoint = `${apiBaseUrl}/rider/orders/${order.id}/reject`;
+  assert.strictEqual((await request(rejectEndpoint, { method: 'POST', body: '{}' }, tokenFor(rider))).status, 200);
+  assert.strictEqual((await request(rejectEndpoint, { method: 'POST', body: '{}' }, tokenFor(rider))).status, 200);
+
+  const afterReject = await request(availableEndpoint, {}, tokenFor(rider));
+  const afterRejectBody = await afterReject.json() as { data: { items: unknown[] } };
+  assert.strictEqual(afterRejectBody.data.items.length, 0);
+
+  const otherAvailable = await request(availableEndpoint, {}, tokenFor(otherRider));
+  const otherAvailableBody = await otherAvailable.json() as { data: { items: unknown[] } };
+  assert.strictEqual(otherAvailableBody.data.items.length, 1);
+});
+
+test('rider active APIs expose only the assigned rider and a safe delivery projection', async () => {
+  const rider = await createRider();
+  const otherRider = await createRider();
+  const order = await createStoredOrder(OrderStatus.ACCEPTED, rider._id);
+  const activeEndpoint = `${apiBaseUrl}/rider/orders/active`;
+
+  const ownList = await request(activeEndpoint, {}, tokenFor(rider));
+  const ownBody = await ownList.json() as { data: { items: Record<string, unknown>[] } };
+  assert.strictEqual(ownList.status, 200);
+  assert.strictEqual(ownBody.data.items.length, 1);
+
+  const serialized = JSON.stringify(ownBody.data);
+  for (const privateKey of ['customerId', 'idempotencyKey', 'requestFingerprint']) {
+    assert.strictEqual(serialized.includes(privateKey), false);
+  }
+
+  assert.strictEqual((await request(`${apiBaseUrl}/rider/orders/${order.id}`, {}, tokenFor(otherRider))).status, 404);
+  const detail = await request(`${apiBaseUrl}/rider/orders/${order.id}`, {}, tokenFor(rider));
+  const detailBody = await detail.json() as { data: Record<string, unknown> };
+  assert.strictEqual(detail.status, 200);
+  assert.strictEqual(Object.hasOwn(detailBody.data, 'customerId'), false);
+  assert.strictEqual(Object.hasOwn(detailBody.data, 'idempotencyKey'), false);
+});
+
 test('reassignment preserves status, checks the expected rider and audits the reason', async () => {
   const originalRider = await createRider();
   const replacementRider = await createRider();

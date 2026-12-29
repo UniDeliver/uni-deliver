@@ -108,6 +108,7 @@ export class AssignmentService {
           _id: orderId,
           status: OrderStatus.PENDING,
           riderId: null,
+          rejectedByRiderIds: { $ne: targetRider._id },
         },
         {
           $set: {

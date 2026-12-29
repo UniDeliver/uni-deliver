@@ -1,14 +1,72 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
-import { Brand, Font } from '@/theme/brand';
+import type { RiderAvailableOrderDto } from '@unideliver/shared';
+import { riderApi } from '@/api/rider.api';
+import { RiderAvailableOrderCard, RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
+import { Brand, Font, Radius } from '@/theme/brand';
 
 export default function RiderAvailableScreen() {
+  const [orders, setOrders] = useState<RiderAvailableOrderDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const load = useCallback(async (refresh = false) => {
+    if (refresh) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const page = await riderApi.listAvailable();
+      setOrders(page.items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load available requests.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const acceptOrder = async (order: RiderAvailableOrderDto) => {
+    setBusyId(order.id);
+    try {
+      await riderApi.accept(order.id);
+      await load(true);
+    } catch (err) {
+      Alert.alert('Could not accept request', err instanceof Error ? err.message : 'Please try again.');
+      await load(true);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const rejectOrder = async (order: RiderAvailableOrderDto) => {
+    setBusyId(order.id);
+    try {
+      await riderApi.reject(order.id);
+      setOrders(current => current.filter(item => item.id !== order.id));
+    } catch (err) {
+      Alert.alert('Could not reject request', err instanceof Error ? err.message : 'Please try again.');
+      await load(true);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />
+        }
+      >
         <RiderScreenHeading
           eyebrow="RIDER PORTAL"
           title="Available requests"
@@ -25,11 +83,44 @@ export default function RiderAvailableScreen() {
             </Text>
           </View>
         </View>
-        <RiderDataState
-          kind="pending"
-          title="Live requests aren't connected yet"
-          message="The rider available-orders API is not implemented on the backend. No sample orders are shown as live data."
-        />
+        {loading ? (
+          <RiderDataState kind="loading" />
+        ) : error ? (
+          <RiderDataState
+            kind="error"
+            title="Could not refresh requests"
+            message={error}
+            onRetry={() => void load()}
+          />
+        ) : orders.length === 0 ? (
+          <RiderDataState
+            kind="empty"
+            title="No requests right now"
+            message="Pull down to check again for newly available orders."
+          />
+        ) : (
+          orders.map(order => (
+            <View key={order.id}>
+              <RiderAvailableOrderCard order={order} />
+              <View style={styles.actions}>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.rejectButton]}
+                  disabled={busyId === order.id}
+                  onPress={() => void rejectOrder(order)}
+                >
+                  <Text style={styles.rejectText}>Reject</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.actionButton, styles.acceptButton]}
+                  disabled={busyId === order.id}
+                  onPress={() => void acceptOrder(order)}
+                >
+                  <Text style={styles.acceptText}>Accept</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -72,5 +163,32 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 4,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  actionButton: {
+    alignItems: 'center',
+    borderRadius: Radius.pill,
+    flex: 1,
+    paddingVertical: 12,
+  },
+  rejectButton: {
+    backgroundColor: Brand.surface,
+    borderColor: Brand.border,
+    borderWidth: 1,
+  },
+  acceptButton: {
+    backgroundColor: Brand.green,
+  },
+  rejectText: {
+    color: Brand.inkSoft,
+    fontFamily: Font.bold,
+  },
+  acceptText: {
+    color: Brand.surface,
+    fontFamily: Font.bold,
   },
 });
