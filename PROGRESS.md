@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-30 by R. Kirisshoban · **Branch:** `feature/KIR-2-fee-service-payment-model`
+> **Last updated:** 2026-12-30 by R. Kirisshoban · **Branch:** `feature/KIR-3-cod-collection-and-corrections`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -54,7 +54,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | 🟨 SAR-3 | ⬜ SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
-| R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | 🟪 KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
+| R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | ✅ KIR-2 | 🟪 KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
 | M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
@@ -497,7 +497,7 @@ Prerequisites: none
 - [x] Fee inputs/rounding, COD state, invoice fields and audited correction rules specified (`docs/payments/KIR-1-fee-calculation-contract.md`, `docs/payments/KIR-1-cod-and-corrections-contract.md`; 45/45 backend unit tests passing)
 - [ ] Event payloads, recipients and the meaning of rider earnings agreed with the service provider (published for partner/team review and service-provider confirmation)
 
-#### KIR-2 Fee service, payment model and event interfaces · Week 8 · 15 units · 🟪 Review
+#### KIR-2 Fee service, payment model and event interfaces · Week 8 · 15 units · ✅ Done (PR #33)
 
 Prerequisites: ALL-P1; DIL-2 fee contract; UTH-2 order contract
 
@@ -513,20 +513,20 @@ Prerequisites: ALL-P1; DIL-2 fee contract; UTH-2 order contract
 - [x] Fee calculator passes agreed examples and rejects unsupported zones (`fees.api.test.ts`)
 - [x] Payment model and notification adapters expose documented contracts without real credentials (`cod-payment-and-adapters.test.ts`)
 
-#### KIR-3 COD collection, invoice and rider history · Weeks 9-10 · 25 units · ⬜ Backlog
+#### KIR-3 COD collection, invoice and rider history · Weeks 9-10 · 25 units · 🟪 Review
 
 Prerequisites: KIR-2; UTH-3; SUB-2
 
 **Work steps**
-- [ ] Rider COD collection UI and service (assigned-rider/admin checks, atomic duplicate protection, time and amount)
-- [ ] Consistent handling of invalid and repeated requests
-- [ ] Bill/payment history and rider earnings (gross cash ≠ earnings)
-- [ ] Privileged correction/reversal that preserves originals and audit info
-- [ ] Tests: duplicate collections, amount tampering, cross-rider access, payment/order consistency
+- [x] Rider COD collection UI and service (assigned-rider/admin checks, atomic duplicate protection, time and amount) (`backend/src/modules/payments/payments.service.ts`, `payments.routes.ts`, `mobile/src/app/(rider)/(tabs)/active.tsx`, `mobile/src/api/rider.api.ts`)
+- [x] Consistent handling of invalid and repeated requests (`validateCodCollection`, idempotent `200 OK` replay on matching `collectionId`, `409 PAYMENT_ALREADY_COLLECTED` / `ORDER_NOT_ELIGIBLE_FOR_COD`, `422 PAYMENT_AMOUNT_MISMATCH`)
+- [x] Bill/payment history and rider earnings (gross cash ≠ earnings) (`mobile/src/app/(rider)/(tabs)/earnings.tsx`, `_layout.tsx`, `GET /api/v1/rider/payments/history`)
+- [x] Privileged correction/reversal that preserves originals and audit info (`POST /api/v1/admin/payments/:orderId/corrections`, optimistic `409 PAYMENT_STALE`, append-only `corrections`, `auditLogs` `action: 'payment.correction'`)
+- [x] Tests: duplicate collections, amount tampering, cross-rider access, payment/order consistency (`backend/src/test/cod-collection-and-corrections.api.test.ts` — 114/114 backend tests passing)
 
 **Completion checks**
-- [ ] Authorized assigned rider records COD once for the correct frozen total
-- [ ] Invoice/history matches order snapshots; admin correction preserves an audit trail
+- [x] Authorized assigned rider records COD once for the correct frozen total (`cod-collection-and-corrections.api.test.ts`)
+- [x] Invoice/history matches order snapshots; admin correction preserves an audit trail (`cod-collection-and-corrections.api.test.ts`, `cod-payment-and-adapters.test.ts`)
 
 #### KIR-4 Push, realtime notifications and consumer integration · Week 11 · 20 units · 🟨 Groundwork only
 
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-30 | R. Kirisshoban | KIR-3 moved to Review on `feature/KIR-3-cod-collection-and-corrections` (branched from latest `develop` after PRs #32/#33 merged): implemented `POST /api/v1/rider/orders/:orderId/collect-payment` and `POST /api/v1/admin/payments/:orderId/corrections` with atomic duplicate/stale guards, `auditLogs` (`payment.collect` & `payment.correction`), order payment sync, and realtime event helpers; added mobile rider COD collection flow (`active.tsx`) and Earnings history tab (`earnings.tsx`) separating delivery-fee earnings from gross COD cash; added `cod-collection-and-corrections.api.test.ts`. Verified: `backend` `npm run build` (0 errors) and `npm test` (114/114 passed). |
 | 2026-12-30 | R. Kirisshoban | KIR-2 moved to Review on `feature/KIR-2-fee-service-payment-model`: implemented `FeesService` + `/api/v1/fees/{zones,calculate}`, `CodPaymentModel` (unique `orderId` & `collectionId`, immutable `amountCollected`), read-only payment summary APIs (`/orders/:orderId/invoice`, `/rider/payments/history`, `/admin/payments`), and credential-free `notification.adapters.ts` (noop + in-memory doubles, `PUSH_PROVIDER` env default). Added `fees.api.test.ts` and `cod-payment-and-adapters.test.ts`. Verified: `tsc --noEmit` (0 errors), `npm test` (98/98 passed). |
 | 2026-12-30 | R. Kirisshoban | KIR-1 moved to Review on `feature/KIR-1-cod-and-corrections-contract`: published COD collection, invoice, rider history & audited corrections contract (`docs/payments/KIR-1-cod-and-corrections-contract.md`) confirming Sharupan's reconciliation rules, plus Socket.IO/FCM event contract & provider feasibility notes (`docs/payments/KIR-1-notifications-and-providers-contract.md`); extended `packages/shared/src/schemas/payment.schema.ts`, added `packages/shared/src/schemas/notification.schema.ts`, and added unit tests (`payment-contract.unit.test.ts`, `notification-contract.unit.test.ts`). Verified: `backend` & `admin` `tsc --noEmit` (0 errors), 45/45 backend unit tests passed. Ready for Subasinghe's review and service-provider earnings sign-off. |
 | 2026-12-29 | R. Kirisshoban | KIR-1 moved to In Progress on `feature/KIR-1-fee-calculation-contract`: published fee calculation contract (`docs/payments/KIR-1-fee-calculation-contract.md`) aligned with Stitch project `15844911321149223708` and Dilrukshi's `settings` model, added shared Zod schemas and pure fee/earnings calculator (`packages/shared/src/schemas/fee.schema.ts`), and added unit tests (`backend/src/test/fee-contract.unit.test.ts`, 7 passed). Open: zoneId fallback mapping (`order.adapters.ts`), `DeliveryFeeAdapter` input, and rider earnings percentage confirmation. |
