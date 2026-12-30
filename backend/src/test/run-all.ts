@@ -3,6 +3,7 @@ import path from 'node:path';
 
 const testFiles = [
   'src/test/auth.unit.test.ts',
+  'src/test/test-database.unit.test.ts',
   'src/test/feedback-rules.unit.test.ts',
   'src/test/report-metrics.unit.test.ts',
   'src/test/report-order-record.unit.test.ts',
