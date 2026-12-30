@@ -22,51 +22,12 @@ import {
   type CatalogueRestaurantDto,
 } from '@/api/catalogue.api';
 import { useCart } from '@/features/cart/CartContext';
-import { POPULAR_OUTLETS_FIXTURE } from '@/features/catalogue/fixtures';
 import { formatLkr } from '@/lib/currency';
 import { Brand, Font } from '@/theme/brand';
 
 const FALLBACK_HERO = require('../../../../../assets/images/home/campus-kitchen.jpg');
 const FALLBACK_BOWL = require('../../../../../assets/images/home/promo-bowl.jpg');
 const FALLBACK_BURGER = require('../../../../../assets/images/home/town-bites.jpg');
-
-interface FixtureMenuItem {
-  _id: string;
-  name: string;
-  description: string;
-  category: string;
-  price: number;
-  image: ImageSourcePropType;
-}
-
-const FIXTURE_MENU: FixtureMenuItem[] = [
-  {
-    _id: 'fixture-chicken-bowl',
-    name: 'Chicken rice bowl',
-    description: 'Grilled chicken, seasoned rice, fresh vegetables and our signature house sauce.',
-    category: 'Meals',
-    price: 65000,
-    image: FALLBACK_BOWL,
-  },
-  {
-    _id: 'fixture-classic-burger',
-    name: 'Classic burger',
-    description: 'Juicy beef patty, melted cheese, crisp lettuce, tomato and house sauce.',
-    category: 'Meals',
-    price: 78000,
-    image: FALLBACK_BURGER,
-  },
-  {
-    _id: 'fixture-iced-milo',
-    name: 'Chilled Campus Milo',
-    description: 'Rich iced malt chocolate drink made fresh for study breaks.',
-    category: 'Drinks',
-    price: 25000,
-    image: FALLBACK_HERO,
-  },
-];
-
-const isObjectId = (val: string) => /^[a-f0-9]{24}$/i.test(val);
 
 export default function RestaurantMenuScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,7 +36,6 @@ export default function RestaurantMenuScreen() {
 
   const [restaurant, setRestaurant] = useState<CatalogueRestaurantDto | null>(null);
   const [menuGroups, setMenuGroups] = useState<CatalogueMenuGroupDto[]>([]);
-  const [isFixtureMode, setIsFixtureMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('Popular');
@@ -88,50 +48,6 @@ export default function RestaurantMenuScreen() {
     setLoading(true);
     setError(null);
 
-    if (!isObjectId(id)) {
-      const fixtureOutlet = POPULAR_OUTLETS_FIXTURE.find(o => o.id === id) ?? POPULAR_OUTLETS_FIXTURE[0];
-      setRestaurant({
-        _id: fixtureOutlet.id,
-        name: fixtureOutlet.name,
-        phone: '+94770000000',
-        address: 'Belihuloya Campus',
-        area: 'Sabra Campus',
-        categories: ['Meals', 'Drinks'],
-        isActive: true,
-        isOpen: fixtureOutlet.isOpen,
-        sortOrder: 0,
-      });
-      setMenuGroups([
-        {
-          category: 'Meals',
-          items: FIXTURE_MENU.filter(i => i.category === 'Meals').map(i => ({
-            _id: i._id,
-            restaurantId: fixtureOutlet.id,
-            name: i.name,
-            description: i.description,
-            category: i.category,
-            price: i.price,
-            isAvailable: true,
-          })),
-        },
-        {
-          category: 'Drinks',
-          items: FIXTURE_MENU.filter(i => i.category === 'Drinks').map(i => ({
-            _id: i._id,
-            restaurantId: fixtureOutlet.id,
-            name: i.name,
-            description: i.description,
-            category: i.category,
-            price: i.price,
-            isAvailable: true,
-          })),
-        },
-      ]);
-      setIsFixtureMode(true);
-      setLoading(false);
-      return;
-    }
-
     try {
       const [rest, menu] = await Promise.all([
         catalogueApi.getRestaurantById(id),
@@ -139,9 +55,8 @@ export default function RestaurantMenuScreen() {
       ]);
       setRestaurant(rest);
       setMenuGroups(menu);
-      setIsFixtureMode(false);
     } catch (err: any) {
-      setError(err?.message ?? 'Could not load restaurant menu.');
+      setError(err?.message ?? 'Could not load restaurant menu. Check your connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -194,7 +109,7 @@ export default function RestaurantMenuScreen() {
 
   const heroSource: ImageSourcePropType = restaurant?.imageUrl
     ? { uri: restaurant.imageUrl }
-    : (POPULAR_OUTLETS_FIXTURE.find(o => o.id === id)?.image ?? FALLBACK_HERO);
+    : FALLBACK_HERO;
 
   if (loading) {
     return (
@@ -269,14 +184,6 @@ export default function RestaurantMenuScreen() {
             <Text style={styles.etaText}>20 – 30 min</Text>
           </View>
 
-          {isFixtureMode && (
-            <View style={styles.fixtureBanner}>
-              <Text style={styles.fixtureBannerText}>
-                Sample menu preview — seed the catalogue or add restaurants in Admin for live menus.
-              </Text>
-            </View>
-          )}
-
           {/* Category Underline Tabs */}
           <ScrollView
             horizontal
@@ -306,10 +213,11 @@ export default function RestaurantMenuScreen() {
           ) : (
             <View style={styles.itemsList}>
               {visibleItems.map((item, idx) => {
-                const fixtureImg = FIXTURE_MENU.find(f => f._id === item._id)?.image;
                 const thumbSource: ImageSourcePropType = item.imageUrl
                   ? { uri: item.imageUrl }
-                  : (fixtureImg ?? (idx % 2 === 0 ? FALLBACK_BOWL : FALLBACK_BURGER));
+                  : idx % 2 === 0
+                    ? FALLBACK_BOWL
+                    : FALLBACK_BURGER;
                 const qtyInCart = getCartQty(item._id);
 
                 return (

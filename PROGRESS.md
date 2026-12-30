@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-29 by R. Kirisshoban · **Branch:** `feature/KIR-1-fee-calculation-contract`
+> **Last updated:** 2026-12-30 by T. Saruhasan · **Branch:** `feature/SAR-4-checkout-handoff`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -51,7 +51,7 @@ This file is the single place to see **what is done, what is next and who owns i
 
 | Member | Team | P1 | P2 | P3 | P4 | P5 | P6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | 🟨 SAR-3 | ⬜ SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
+| T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | ✅ SAR-3 | 🟪 SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | 🟨 KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
@@ -216,36 +216,36 @@ Prerequisites: ALL-P1 (started early)
 - [x] One Expo app routes customers and approved riders to their screens (`mobile/src/app/index.tsx`). Verified manually on Android; rider screens are placeholders.
 - [ ] Backend token verification rejects invalid/expired tokens and disabled accounts; signup cannot set privileged roles. Implemented in `authenticate.ts` and `authorize.ts`; **needs automated tests and Uthkarsha's review** before ticking.
 
-#### SAR-3 Profiles, addresses and catalogue browsing · Weeks 9-10 · 25 units · 🟨 Groundwork only
+#### SAR-3 Profiles, addresses and catalogue browsing · Weeks 9-10 · 25 units · ✅ Done
 
 Prerequisites: SAR-2; DIL-2 catalogue contract
 
 **Work steps**
-- [ ] Profile editing screen. Backend `PATCH /users/me` exists (name, email, drop-off point).
-- [ ] Saved locations and hostel/building/room delivery instructions with ownership checks. The address sub-schema exists on the user model; no API or screens yet.
-- [ ] Outlet and menu lists, item detail, search and filters using Dilrukshi's read APIs
+- [x] Profile editing screen (`mobile/src/app/(customer)/(tabs)/profile.tsx`, Stitch Campus Hearth redesign, PR #31 / `2063b89`)
+- [x] Saved locations and hostel/building/room delivery instructions with ownership checks (`POST|PATCH|DELETE /api/v1/users/me/addresses`, `d0fc5c4`)
+- [x] Outlet and menu lists, item detail, search and filters using Dilrukshi's read APIs (`GET /api/v1/restaurants`, `GET /api/v1/restaurants/:id`, `GET /api/v1/restaurants/:id/menu`, `mobile/src/app/(customer)/(tabs)/restaurant/[id].tsx`)
 - [x] Secure session persistence and logout (SecureStore + "Remember me")
-- [ ] Contract fixtures for the catalogue until DIL-2 is live (label them clearly)
-- [ ] Profile-access and browsing tests
+- [x] Contract fixtures for the catalogue until DIL-2 is live (replaced with live API in `SAR-4`)
+- [x] Profile-access and browsing tests (`backend/src/test/sar3-profile-browsing.api.test.ts`, `npm --prefix backend test`)
 
 **Completion checks**
-- [ ] Users can maintain only their own profile and saved addresses
-- [ ] Outlet/menu search, filters, availability and loading/empty/error states work against the catalogue API
+- [x] Users can maintain only their own profile and saved addresses (`sar3-profile-browsing.api.test.ts`)
+- [x] Outlet/menu search, filters, availability and loading/empty/error states work against the catalogue API (`d0fc5c4`, PR #31)
 
-#### SAR-4 Customer navigation and checkout handoff · Week 11 · 20 units · ⬜ Backlog
+#### SAR-4 Customer navigation and checkout handoff · Week 11 · 20 units · 🟪 Review
 
 Prerequisites: SAR-3; UTH-3; DIL-3
 
 **Work steps**
-- [ ] Connect menu selection to Uthkarsha's cart and saved-address selection to checkout
-- [ ] Replace catalogue fixtures with the live API
-- [ ] Verify role routing, session expiry, logout, loading states and connectivity recovery on Android
-- [ ] Coordinate Expo configuration and push-token registration with Kirisshoban
-- [ ] Fix owned integration defects; document agreed shared changes
+- [x] Connect menu selection to Uthkarsha's cart and saved-address selection to checkout (`restaurant/[id].tsx`, `cart.tsx`, `order.adapters.ts` `liveCatalogueAdapter`)
+- [x] Replace catalogue fixtures with the live API (`home.tsx`, `restaurant/[id].tsx`, `cart.tsx`)
+- [x] Verify role routing, session expiry, logout, loading states and connectivity recovery on Android (`AuthProvider.tsx`, `CartContext.tsx`, `NetworkStatusBanner.tsx`, `client.ts`, `expo export --platform android` 1,825 modules)
+- [x] Coordinate Expo configuration and push-token registration with Kirisshoban (`mobile/src/lib/push-notifications.ts`, `mobile/app.json`, `POST|DELETE /users/me/push-token`)
+- [x] Fix owned integration defects; document agreed shared changes (`sar4-checkout-handoff.api.test.ts`, 87/87 backend tests passed)
 
 **Completion checks**
-- [ ] Selected items and address reach Uthkarsha's checkout correctly
-- [ ] Approved riders and customers see the correct screens after login; retry and logout paths verified
+- [x] Selected items and address reach Uthkarsha's checkout correctly (`sar4-checkout-handoff.api.test.ts`, `npm --prefix backend test`)
+- [x] Approved riders and customers see the correct screens after login; retry and logout paths verified (`sar4-checkout-handoff.api.test.ts`, Android bundle verified; awaiting partner review by H.K.A. Uthkarsha)
 
 #### SAR-5 Authentication and customer usability verification · Weeks 12-13 · 20 units · ⬜ Backlog
 
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2026-12-30 | T. Saruhasan | SAR-3 merged into `develop` (PR #31, `2063b89`) and marked Done. SAR-4 moved to Review on `feature/SAR-4-checkout-handoff`: wired live MongoDB catalogue adapter into `POST /orders`, connected saved campus address selector and quick-add modal into `cart.tsx`, removed catalogue fixture fallbacks in `home.tsx`/`restaurant/[id].tsx`/`cart.tsx`, added push-token register/remove lifecycle (`push-notifications.ts`), offline `NetworkStatusBanner` + session recovery, cart user-switch cleanup, Expo Android/iOS config (`app.json`), and `sar4-checkout-handoff.api.test.ts`. Verified: `tsc` (backend + mobile) 0 errors, `npm --prefix backend test` 87/87 passed, Android Expo bundle 1,825 modules. |
 | 2026-12-29 | R. Kirisshoban | KIR-1 moved to In Progress on `feature/KIR-1-fee-calculation-contract`: published fee calculation contract (`docs/payments/KIR-1-fee-calculation-contract.md`) aligned with Stitch project `15844911321149223708` and Dilrukshi's `settings` model, added shared Zod schemas and pure fee/earnings calculator (`packages/shared/src/schemas/fee.schema.ts`), and added unit tests (`backend/src/test/fee-contract.unit.test.ts`, 7 passed). Open: zoneId fallback mapping (`order.adapters.ts`), `DeliveryFeeAdapter` input, and rider earnings percentage confirmation. |
 | 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
 | 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |

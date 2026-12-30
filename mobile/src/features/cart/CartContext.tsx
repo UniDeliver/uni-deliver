@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/features/auth';
 
 export interface CartItem {
   menuItemId: string;
@@ -29,7 +30,18 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
 const ESTIMATED_DELIVERY_FEE_CENTS = 10000; // LKR 100.00 placeholder
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
+  const lastUserIdRef = useRef<string | null>(user?.id ?? null);
+
+  // Clear basket whenever the signed-in user logs out or switches accounts
+  useEffect(() => {
+    const nextUserId = user?.id ?? null;
+    if (lastUserIdRef.current !== nextUserId) {
+      setItems([]);
+      lastUserIdRef.current = nextUserId;
+    }
+  }, [user?.id]);
 
   const restaurantId = items.length > 0 ? items[0].restaurantId : null;
   const restaurantName = items.length > 0 ? items[0].restaurantName : null;

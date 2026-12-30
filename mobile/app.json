@@ -1,16 +1,18 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Uni Deliver",
+    "slug": "unideliver-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobile",
+    "scheme": "unideliver",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "lk.unideliver.mobile",
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "lk.unideliver.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

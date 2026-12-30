@@ -49,9 +49,15 @@ export class ApiHarness {
   }
 
   /** Calls the API as `user`, or without a token when it is null. */
-  async call(user: IUser | null, method: string, path: string, body?: unknown): Promise<{ status: number; headers: Headers; body: any }> {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (user) {
+  async call(
+    user: IUser | null,
+    method: string,
+    path: string,
+    body?: unknown,
+    extraHeaders?: Record<string, string>,
+  ): Promise<{ status: number; headers: Headers; body: any }> {
+    const headers: Record<string, string> = { 'content-type': 'application/json', ...extraHeaders };
+    if (user && !headers.authorization && !headers.Authorization) {
       const token = jwt.sign({ sub: String(user._id) }, env.JWT_SECRET, { issuer: 'unideliver-api', expiresIn: '5m' });
       headers.authorization = `Bearer ${token}`;
     }
