@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { RiderAvailableOrderDto } from '@unideliver/shared';
 import { riderApi } from '@/api/rider.api';
 import { RiderAvailableOrderCard, RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
+import { useRiderRealtimeRefresh } from '@/features/rider/RiderRealtimeProvider';
 import { Brand, Font, Radius } from '@/theme/brand';
 
 export default function RiderAvailableScreen() {
@@ -29,9 +31,13 @@ export default function RiderAvailableScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  useRiderRealtimeRefresh(() => { void load(true); });
 
   const acceptOrder = async (order: RiderAvailableOrderDto) => {
     setBusyId(order.id);

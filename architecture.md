@@ -449,6 +449,7 @@ Rate limits (in-memory, per process): every `/auth/*` route allows 200 requests 
 | POST/PATCH/DELETE | `/admin/restaurants[/:id]` | admin | CRUD (delete = soft deactivate) |
 | PATCH | `/admin/restaurants/:id/availability` | admin | Open/close |
 | POST/PATCH/DELETE | `/admin/restaurants/:id/menu-items[/:itemId]` | admin | Menu CRUD + availability |
+| GET/POST/PATCH/DELETE | `/admin/restaurants/:id/categories[/:category]` | admin | List, add, rename, or delete unused categories |
 
 **Orders (customer)**
 | Method | Path | Roles | Purpose |
@@ -485,7 +486,7 @@ Rate limits (in-memory, per process): every `/auth/*` route allows 200 requests 
 
 ## 8. Data Model (MongoDB Atlas)
 
-Monetary values are stored as **integers in LKR cents** (`Number`), e.g. LKR 1,250.00 = `125000`. Never use floats for money. All collections have `createdAt` / `updatedAt` (Mongoose `timestamps: true`).
+Monetary values are stored as **integers in LKR cents** (`Number`), e.g. LKR 1,250.00 = `125000`. Menu item prices must be positive safe integers; never use floats for money. All collections have `createdAt` / `updatedAt` (Mongoose `timestamps: true`).
 
 ### 8.1 `users`
 

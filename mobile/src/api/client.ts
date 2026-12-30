@@ -15,12 +15,18 @@ function resolveApiBaseUrl(): string {
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
+export const API_SOCKET_URL =
+  process.env.EXPO_PUBLIC_SOCKET_URL || new URL(API_BASE_URL).origin;
 
 let tokenGetter: (() => Promise<string | null>) | null = null;
 let onUnauthorizedCallback: (() => void) | null = null;
 
 export function setAuthTokenProvider(provider: () => Promise<string | null>) {
   tokenGetter = provider;
+}
+
+export async function getAuthToken(): Promise<string | null> {
+  return tokenGetter ? tokenGetter() : null;
 }
 
 export function setOnUnauthorized(callback: () => void) {
