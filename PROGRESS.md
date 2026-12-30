@@ -734,7 +734,7 @@ Prerequisites: SHA-3; SUB-3; KIR-3; KIR-4 event contract; UTH-4
 
 **Work steps**
 - [ ] Dashboard alerts via Kirisshoban's transport; refetch affected records
-- [ ] Wire Subasinghe's assignment APIs; reconciliation/correction screens via Kirisshoban's audited service
+- [ ] Wire Subasinghe's assignment APIs; reconciliation/correction screens via Kirisshoban's audited service (the reconciliation screen reads `GET /admin/payments`; saving corrections waits for KIR-3, `CORRECTIONS_ENDPOINT_LIVE`)
 - [ ] Show delivered and paid states separately; handle stale conflicting actions
 - [ ] Integrate Uthkarsha's feedback form with admin handling
 - [ ] Verify reports after payment correction, cancellation and reassignment

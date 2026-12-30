@@ -78,7 +78,7 @@ export default function ReconciliationPage() {
         {payments.stale && <StaleNotice />}
       </PageHeader>
 
-      {paymentsSource.isSample && <SampleDataBanner note="The payment service is not ready yet. Corrections here are not saved." />}
+      {paymentsSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_PAYMENTS_SOURCE=fixture to see live payments. Corrections here are not saved." />}
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5 text-label text-ink-soft">
@@ -185,6 +185,7 @@ export default function ReconciliationPage() {
                           {r.collected !== null && (
                             <Button
                               aria-label={`Correct payment for ${r.orderNo}`}
+                              disabled={!paymentsSource.canCorrect}
                               onClick={() => {
                                 setMessage(null);
                                 setOpen({ kind: 'correct', row: r });
@@ -199,6 +200,9 @@ export default function ReconciliationPage() {
                   );
                 })}
               </Table>
+            )}
+            {!paymentsSource.canCorrect && rows.length > 0 && (
+              <p className="text-label text-outline">Correcting a payment is not available yet. The backend for this is not ready.</p>
             )}
           </Card>
 

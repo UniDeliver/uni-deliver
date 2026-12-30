@@ -92,7 +92,7 @@ An admin cannot mark an order as delivered. That happens when the rider complete
 
 ## 4. Reconciliation
 
-> This page shows sample data for now.
+> The payments here are real. The **Correct** button is switched off until its backend is ready.
 
 Use it at the end of the day to check the cash from each rider.
 
@@ -159,7 +159,7 @@ The list shows the highest priority first, then the oldest. Payment, missing ite
 
 **End of the day**
 - [ ] Orders: nothing is left in progress
-- [ ] Reconciliation: check each rider's cash (after the payment service is ready)
+- [ ] Reconciliation: check each rider's cash
 - [ ] Reports: check today's totals and export them if needed
 
 ## If something goes wrong
