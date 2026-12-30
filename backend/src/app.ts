@@ -16,6 +16,7 @@ import { feesRoutes } from './modules/fees/fees.routes';
 import {
   adminPaymentsRoutes,
   orderInvoiceRoutes,
+  riderOrderPaymentRoutes,
   riderPaymentsRoutes,
 } from './modules/payments/payments.routes';
 import uploadRoutes from './modules/uploads/upload.routes';
@@ -63,6 +64,7 @@ app.use('/api/v1/fees', feesRoutes);
 app.use('/api/v1/orders', orderInvoiceRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/rider/payments', riderPaymentsRoutes);
+app.use('/api/v1/rider/orders', riderOrderPaymentRoutes);
 app.use('/api/v1/rider/orders', riderOrderRoutes);
 app.use('/api/v1/admin/payments', adminPaymentsRoutes);
 app.use('/api/v1/admin/uploads', uploadRoutes);
