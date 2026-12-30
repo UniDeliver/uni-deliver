@@ -79,7 +79,13 @@ cd packages/shared && npm install && cd ../..
 cd backend         && npm install && cd ..
 cd admin           && npm install && cd ..
 cd mobile          && npm install && cd ..
+
+# Build the shared package for the backend (after the installs above)
+cd backend         && npx tsc -p ../packages/shared/tsconfig.json && cd ..
 ```
+
+Run the build again whenever `packages/shared` changes, for example after `git pull`. Without it the backend stops with
+`Cannot find module '@unideliver/shared'`.
 
 ### Branching
 
