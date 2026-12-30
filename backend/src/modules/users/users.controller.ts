@@ -25,6 +25,45 @@ export class UsersController {
   }
 
   /**
+   * POST /api/v1/users/me/addresses
+   */
+  static async addAddress(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthenticated();
+      const updated = await UsersService.addAddress(req.user, req.body);
+      res.status(201).json({ data: { user: updated } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/v1/users/me/addresses/:addressId
+   */
+  static async updateAddress(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthenticated();
+      const updated = await UsersService.updateAddress(req.user, String(req.params.addressId), req.body);
+      res.status(200).json({ data: { user: updated } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * DELETE /api/v1/users/me/addresses/:addressId
+   */
+  static async deleteAddress(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) throw AppError.unauthenticated();
+      const updated = await UsersService.deleteAddress(req.user, String(req.params.addressId));
+      res.status(200).json({ data: { user: updated } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
    * POST /api/v1/users/me/push-token
    */
   static async registerPushToken(req: Request, res: Response, next: NextFunction): Promise<void> {

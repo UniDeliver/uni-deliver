@@ -68,6 +68,7 @@ export default function CustomerTabsLayout() {
       />
       {/* Sub-screens navigated via router.push, hidden from the bottom tab bar */}
       <Tabs.Screen name="cart" options={{ href: null }} />
+      <Tabs.Screen name="restaurant/[id]" options={{ href: null }} />
       <Tabs.Screen name="order/[orderId]" options={{ href: null }} />
       <Tabs.Screen name="feedback/[orderId]" options={{ href: null }} />
     </Tabs>

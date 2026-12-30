@@ -99,6 +99,30 @@ export const updateProfileSchema = z.object({
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
+export const createAddressSchema = z.object({
+  label: z.string().trim().min(2, 'Label must be at least 2 characters').max(60, 'Label is too long'),
+  addressLine1: z.string().trim().min(3, 'Enter hostel, building, or room details').max(160, 'Address is too long'),
+  addressLine2: z.string().trim().max(160).optional().or(z.literal('')),
+  landmark: z.string().trim().max(120).optional().or(z.literal('')),
+  instructions: z.string().trim().max(240, 'Delivery instructions must be at most 240 characters').optional().or(z.literal('')),
+  zoneId: z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid delivery zone id').optional(),
+  isDefault: z.boolean().optional().default(false),
+});
+
+export type CreateAddressInput = z.input<typeof createAddressSchema>;
+
+export const updateAddressSchema = z.object({
+  label: z.string().trim().min(2, 'Label must be at least 2 characters').max(60).optional(),
+  addressLine1: z.string().trim().min(3, 'Enter hostel, building, or room details').max(160).optional(),
+  addressLine2: z.string().trim().max(160).optional().or(z.literal('')),
+  landmark: z.string().trim().max(120).optional().or(z.literal('')),
+  instructions: z.string().trim().max(240).optional().or(z.literal('')),
+  zoneId: z.string().regex(/^[a-f0-9]{24}$/i, 'Invalid delivery zone id').optional(),
+  isDefault: z.boolean().optional(),
+});
+
+export type UpdateAddressInput = z.input<typeof updateAddressSchema>;
+
 export const registerPushTokenSchema = z.object({
   token: z.string().min(1, 'Token is required'),
 });
