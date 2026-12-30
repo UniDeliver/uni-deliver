@@ -78,6 +78,7 @@ test('restaurant and menu CRUD saves, updates, preserves and removes Cloudinary 
     entityId: restaurantId,
     action: 'restaurant.update',
   }).sort({ at: -1 }).lean();
+  assert.equal(restaurantAudit?.before?.imagePublicId, restaurantImage.imagePublicId);
   assert.equal(restaurantAudit?.after?.imagePublicId, newRestaurantImage.imagePublicId);
 
   const removedRestaurantImage = await harness.call(
@@ -137,6 +138,7 @@ test('restaurant and menu CRUD saves, updates, preserves and removes Cloudinary 
     entityId: itemId,
     action: 'menu_item.update',
   }).sort({ at: -1 }).lean();
+  assert.equal(menuItemAudit?.before?.imagePublicId, menuItemImage.imagePublicId);
   assert.equal(menuItemAudit?.after?.imagePublicId, newMenuItemImage.imagePublicId);
   const persistedItem = await MenuItemModel.findById(itemId).lean();
   assert.equal(persistedItem?.imageUrl, newMenuItemImage.imageUrl);

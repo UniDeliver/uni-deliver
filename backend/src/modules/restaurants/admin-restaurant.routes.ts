@@ -83,4 +83,26 @@ router.delete(
   restaurantController.deactivateMenuItem
 );
 
+// CATEGORY MANAGEMENT ROUTES
+
+router.get(
+  '/:id/categories',
+  restaurantController.getCategories
+);
+
+router.post(
+  '/:id/categories',
+  restaurantController.addCategory
+);
+
+router.patch(
+  '/:id/categories/:category',
+  restaurantController.renameCategory
+);
+
+router.delete(
+  '/:id/categories/:category',
+  restaurantController.deleteCategory
+);
+
 export default router;

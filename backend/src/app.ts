@@ -51,7 +51,6 @@ app.use('/api/v1/admin', adminUsersRoutes);
 app.use('/api/v1/restaurants', restaurantRoutes);
 app.use('/api/v1/admin/settings', settingsRoutes);
 app.use('/api/v1/orders', orderRoutes);
-app.use('/api/v1/restaurants', restaurantRoutes);
 app.use('/api/v1/admin/uploads',uploadRoutes);
 
 app.use('/api/v1/admin/restaurants',adminRestaurantRoutes);

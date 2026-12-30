@@ -37,10 +37,10 @@ const MenuItemSchema = new Schema<IMenuItem>(
     price: {
       type: Number,
       required: true,
-      min: 0,
+      min: 1,
       validate: {
         validator: Number.isSafeInteger,
-        message: 'Price must be an integer in cents',
+        message: 'Price must be a positive safe integer in cents',
       },
     },
     imageUrl: {
