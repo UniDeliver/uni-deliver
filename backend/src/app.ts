@@ -7,6 +7,8 @@ import { feedbackRoutes, adminFeedbackRoutes } from './modules/feedback/feedback
 import { adminOrdersRoutes } from './modules/admin-orders/admin-orders.routes';
 import { adminReportsRoutes } from './modules/reports/reports.routes';
 import { orderRoutes } from './modules/orders/orders.routes';
+import { adminOrderRoutes } from './modules/orders/admin-orders.routes';
+import { riderOrderRoutes } from './modules/orders/rider-orders.routes';
 import { errorHandler } from './middleware/errorHandler';
 import restaurantRoutes from './modules/restaurants/restaurant.routes';
 import settingsRoutes from './modules/settings/settings.routes';
@@ -46,7 +48,7 @@ app.use('/api/v1/users', usersRoutes);
 app.use('/api/v1/feedback', feedbackRoutes);
 app.use('/api/v1/admin/feedback', adminFeedbackRoutes);
 app.use('/api/v1/admin/reports', adminReportsRoutes);
-app.use('/api/v1/admin/orders', adminOrdersRoutes);
+app.use('/api/v1/admin/orders', adminOrderRoutes);
 app.use('/api/v1/admin', adminUsersRoutes);
 app.use('/api/v1/restaurants', restaurantRoutes);
 app.use('/api/v1/admin/settings', settingsRoutes);

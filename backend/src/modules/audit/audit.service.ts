@@ -1,3 +1,4 @@
+import { ClientSession } from 'mongoose';
 import { IUser } from '../../models/user.model';
 import { AuditLogModel } from '../../models/audit-log.model';
 
@@ -13,8 +14,8 @@ export interface AuditEntry {
 
 /** Writes `auditLogs` (SR10). Callers pass only non-secret fields. */
 export class AuditService {
-  static async record(entry: AuditEntry): Promise<void> {
-    await AuditLogModel.create({
+  static async record(entry: AuditEntry, session?: ClientSession): Promise<void> {
+    const auditLog = new AuditLogModel({
       actorId: entry.actor._id,
       actorRole: entry.actor.role,
       action: entry.action,
@@ -25,5 +26,10 @@ export class AuditService {
       ip: entry.ip,
       at: new Date(),
     });
+    if (session) {
+      await auditLog.save({ session });
+      return;
+    }
+    await auditLog.save();
   }
 }

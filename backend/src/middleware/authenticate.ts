@@ -35,6 +35,37 @@ function verifyBackendToken(token: string): string | null {
   }
 }
 
+export async function authenticateSocketToken(token: string): Promise<IUser | null> {
+  const backendSubject = verifyBackendToken(token);
+  if (backendSubject) {
+    return UserModel.findById(backendSubject);
+  }
+
+  let decodedToken: DecodedFirebaseUser | null = null;
+
+  if (!decodedToken && (env.DEV_AUTH_BYPASS || env.NODE_ENV === 'development') && token.startsWith('dev:')) {
+    const parts = token.split(':');
+    decodedToken = {
+      uid: parts[1] || 'dev-user-uid',
+      phone_number: parts[2] || '+94770000000',
+      email: parts[3] ? `${parts[3]}@unideliver.test` : undefined,
+    };
+  }
+
+  if (!decodedToken && !hasLiveFirebaseCredentials && env.NODE_ENV === 'development' && token.startsWith('dev-')) {
+    decodedToken = {
+      uid: token,
+      phone_number: '+94771234567',
+    };
+  }
+
+  if (!decodedToken) {
+    decodedToken = await firebaseAuth.verifyIdToken(token);
+  }
+
+  return UserModel.findOne({ firebaseUid: decodedToken.uid });
+}
+
 export async function authenticate(
   req: Request,
   _res: Response,
