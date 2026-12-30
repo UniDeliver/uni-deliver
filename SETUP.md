@@ -18,8 +18,9 @@ unideliver/
 ```
 
 There is **no root `package.json`**: each folder installs its own dependencies.
-`@unideliver/shared` is not published to npm. Each app reads it straight from `packages/shared/src`
-through TypeScript path aliases (and Metro config for mobile), so you never need to build it during development.
+`@unideliver/shared` is not published to npm. The admin website and the mobile app read it straight
+from `packages/shared/src` (TypeScript path aliases, and Metro config for mobile). The **backend** reads the built files in
+`packages/shared/dist`, so it needs a build first (step 3).
 
 ---
 
