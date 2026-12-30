@@ -17,6 +17,8 @@ const testFiles = [
   'src/test/catalogue-images.api.test.ts',
   'src/test/realtime.unit.test.ts',
   'src/test/orders.api.test.ts',
+  'src/test/fees.api.test.ts',
+  'src/test/cod-payment-and-adapters.test.ts',
   'src/test/admin-orders.api.test.ts',
   'src/test/reports.api.test.ts',
   'src/test/feedback.api.test.ts',
