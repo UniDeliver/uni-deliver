@@ -3,6 +3,12 @@ import { SERVICE_TIMEZONE, formatLkr, toLocalDate } from '@unideliver/shared';
 export { formatLkr };
 
 const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: SERVICE_TIMEZONE, hour: '2-digit', minute: '2-digit' });
+const clockFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SERVICE_TIMEZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 const dateFmt = new Intl.DateTimeFormat('en-GB', {
   timeZone: SERVICE_TIMEZONE,
   weekday: 'short',
@@ -20,6 +26,8 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
 
 /** "19:30" in Asia/Colombo. */
 export const formatTime = (iso: string | Date) => timeFmt.format(new Date(iso));
+/** "19:30:05" in Asia/Colombo. */
+export const formatClock = (at: number) => clockFmt.format(at);
 /** "Mon, 7 Dec 2026" in Asia/Colombo. */
 export const formatDate = (iso: string | Date) => dateFmt.format(new Date(iso));
 /** "7 Dec, 19:30" in Asia/Colombo. */

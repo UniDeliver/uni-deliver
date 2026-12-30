@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2026-12-27 by M. Sharupan · **Branch:** `feature/SHA-3-report-csv-export` · **Latest commit:** `4330a58`
+> **Last updated:** 2026-12-30 by R. Kirisshoban · **Branch:** `feature/KIR-2-fee-service-payment-model`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -54,7 +54,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | 🟨 SAR-3 | ⬜ SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
-| R. Kirisshoban | Delivery Agent | ⬜ KIR-1 | ⬜ KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
+| R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | 🟪 KIR-2 | ⬜ KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
 | M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
 
@@ -481,37 +481,37 @@ Prerequisites: SUB-5; gate R1
 
 ### R. Kirisshoban · Reviewer: H.M.C.B. Subasinghe
 
-#### KIR-1 Fees, COD, notifications and earnings contracts · Week 7 · 10 units · ⬜ Backlog
+#### KIR-1 Fees, COD, notifications and earnings contracts · Week 7 · 10 units · 🟪 Review
 
 Prerequisites: none
 
 **Work steps**
-- [ ] Fee calculation using Dilrukshi's zone/rule config; COD records, invoice summaries, rider history
-- [ ] Integer minor-unit amounts; preserve order snapshots
-- [ ] Duplicate-collection protection; privileged audited correction interface for Sharupan
-- [ ] FCM/Socket.IO events and recipient authorization (draft in `architecture.md` §10)
-- [ ] Confirm rider earnings semantics (collected food cash is not rider income)
-- [ ] Record provider setup and phone/push feasibility separately (includes SMS/email for password-reset codes, issue #3)
+- [x] Fee calculation using Dilrukshi's zone/rule config; COD records, invoice summaries, rider history (`docs/payments/KIR-1-fee-calculation-contract.md`, `docs/payments/KIR-1-cod-and-corrections-contract.md`, `packages/shared/src/schemas/fee.schema.ts`, `packages/shared/src/schemas/payment.schema.ts`; verified with `fee-contract.unit.test.ts` & `payment-contract.unit.test.ts`)
+- [x] Integer minor-unit amounts; preserve order snapshots (`docs/payments/KIR-1-fee-calculation-contract.md`, `docs/payments/KIR-1-cod-and-corrections-contract.md`; enforced in `fee.schema.ts` & `payment.schema.ts`)
+- [x] Duplicate-collection protection; privileged audited correction interface for Sharupan (`docs/payments/KIR-1-cod-and-corrections-contract.md` §3 & §6; `validateCodCollection` & `validatePaymentCorrection` in `packages/shared/src/schemas/payment.schema.ts`, verified with `payment-contract.unit.test.ts` & `reconciliation.unit.test.ts`)
+- [x] FCM/Socket.IO events and recipient authorization (`docs/payments/KIR-1-notifications-and-providers-contract.md`, `packages/shared/src/schemas/notification.schema.ts`; verified with `notification-contract.unit.test.ts`)
+- [x] Confirm rider earnings semantics (collected food cash is not rider income — specified in fee & COD contracts and enforced by `calculateRiderEarning`; pending service-provider sign-off on exact percentage)
+- [x] Record provider setup and phone/push feasibility separately (`docs/payments/KIR-1-notifications-and-providers-contract.md` §3 — Expo/FCM v1 EAS build requirement and Email/SMS options for issue #3)
 
 **Completion checks**
-- [ ] Fee inputs/rounding, COD state, invoice fields and audited correction rules specified
-- [ ] Event payloads, recipients and the meaning of rider earnings agreed with the service provider
+- [x] Fee inputs/rounding, COD state, invoice fields and audited correction rules specified (`docs/payments/KIR-1-fee-calculation-contract.md`, `docs/payments/KIR-1-cod-and-corrections-contract.md`; 45/45 backend unit tests passing)
+- [ ] Event payloads, recipients and the meaning of rider earnings agreed with the service provider (published for partner/team review and service-provider confirmation)
 
-#### KIR-2 Fee service, payment model and event interfaces · Week 8 · 15 units · ⬜ Backlog
+#### KIR-2 Fee service, payment model and event interfaces · Week 8 · 15 units · 🟪 Review
 
 Prerequisites: ALL-P1; DIL-2 fee contract; UTH-2 order contract
 
 **Work steps**
-- [ ] Server-side fee calculator and COD record schema referencing orders
-- [ ] Fee and payment summary APIs for checkout/history/admin
-- [ ] Event contracts and FCM/Socket.IO adapter interfaces with env config and test doubles (`socket.io` is already a backend dependency but not wired)
-- [ ] Exact amount validation and unique collection identifiers
-- [ ] Tests for fee boundaries, invalid config and rounding
-- [ ] Fee-rule CRUD stays with Dilrukshi; screen integration with each owner
+- [x] Server-side fee calculator and COD record schema referencing orders (`backend/src/modules/fees/fees.service.ts`, `backend/src/models/cod-payment.model.ts`)
+- [x] Fee and payment summary APIs for checkout/history/admin (`GET /api/v1/fees/zones`, `POST /api/v1/fees/calculate`, `GET /api/v1/orders/:orderId/invoice`, `GET /api/v1/rider/payments/history`, `GET /api/v1/admin/payments`)
+- [x] Event contracts and FCM/Socket.IO adapter interfaces with env config and test doubles (`backend/src/modules/notifications/notification.adapters.ts`, `PUSH_PROVIDER` in `config/env.ts`; noop and in-memory doubles)
+- [x] Exact amount validation and unique collection identifiers (`CodPaymentSchema` unique indexes on `orderId` and `collectionId`, verified in `cod-payment-and-adapters.test.ts`)
+- [x] Tests for fee boundaries, invalid config and rounding (`fees.api.test.ts`, `fee-contract.unit.test.ts`, `cod-payment-and-adapters.test.ts` — 98/98 total backend tests passing)
+- [x] Fee-rule CRUD stays with Dilrukshi; screen integration with each owner
 
 **Completion checks**
-- [ ] Fee calculator passes agreed examples and rejects unsupported zones
-- [ ] Payment model and notification adapters expose documented contracts without real credentials
+- [x] Fee calculator passes agreed examples and rejects unsupported zones (`fees.api.test.ts`)
+- [x] Payment model and notification adapters expose documented contracts without real credentials (`cod-payment-and-adapters.test.ts`)
 
 #### KIR-3 COD collection, invoice and rider history · Weeks 9-10 · 25 units · ⬜ Backlog
 
@@ -705,7 +705,7 @@ Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 - [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. Reports and the admin order views read Uthkarsha's `OrderModel` (UTH-2); delivery time comes from `statusHistory` (`backend/src/modules/reports/order-record.ts`).
 - [x] Feedback model and submission/admin handling contract with ownership checks. API F1–F7 is under `backend/src/modules/feedback/`, with audit entries in `auditLogs`.
 - [x] Pagination, date filters, timezone treatment (Asia/Colombo day boundaries, 92-day report limit)
-- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment (with rider picker) and status adapters (`admin/src/features/orders/`) are written; the buttons stay disabled (`ORDER_ACTIONS_LIVE = false`) until Subasinghe's assignment and rider-list endpoints and Uthkarsha's status endpoint exist. The reconciliation screen and correction form (`admin/src/features/reconciliation/`) are built on labelled sample data until Kirisshoban's payment API exists (`NEXT_PUBLIC_PAYMENTS_SOURCE=api` switches to it).
+- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment (with rider picker) and status adapters (`admin/src/features/orders/`) are written; the buttons stay disabled until their endpoints are in `develop`. `ORDER_ENDPOINTS_LIVE` has one switch for Subasinghe's assignment and rider-list endpoints and one for Uthkarsha's status endpoint. The reconciliation screen and correction form (`admin/src/features/reconciliation/`) are built on labelled sample data until Kirisshoban's payment API exists (`NEXT_PUBLIC_PAYMENTS_SOURCE=api` switches to it).
 
 **Completion checks**
 - [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
@@ -718,7 +718,7 @@ Started before its prerequisites with the parts that need no other owner: `featu
 Prerequisites: SHA-2; SAR-2; UTH-3; SUB-2; KIR-2
 
 **Work steps**
-- [ ] Live order monitoring, preparing/acceptance controls, rider assignment UI, daily summaries, delivery-performance reports
+- [ ] Live order monitoring, preparing/acceptance controls, rider assignment UI, daily summaries, delivery-performance reports (the Overview also charts today's orders by hour, from `placedByHour` in `GET /admin/reports/summary`)
 - [ ] Invoke agreed order/delivery services and authorize every action
 - [x] Feedback API, admin queue, responses/status changes, audit entries (built in SHA-2, tested in `backend/src/test/feedback.api.test.ts`)
 - [ ] Metrics from authoritative records with pagination and date boundaries
@@ -752,7 +752,7 @@ Prerequisites: SHA-4; gate I1
 - [ ] Test role permissions, stale actions, feedback ownership
 - [ ] Service-provider walkthrough; fix defects
 - [ ] Cross-review Uthkarsha's order/idempotency tests
-- [ ] Assemble acceptance evidence; list open blockers; admin operations guide
+- [ ] Assemble acceptance evidence; list open blockers; admin operations guide (guide drafted early: [`docs/admin/ADMIN-GUIDE.md`](docs/admin/ADMIN-GUIDE.md))
 
 **Completion checks**
 - [ ] Report totals match source records across dates, cancellations and payment corrections
@@ -827,7 +827,9 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
-| 2026-12-27 | M. Sharupan | SHA-3 on `feature/SHA-3-report-csv-export` (built on `feature/SHA-3-report-feedback-api-tests`): Export CSV for the daily and rider reports through `GET /admin/reports/export`. Admin only, audited as `report.export`, no customer data. Checked in a browser against the real API. `npm test`: 54 passed. |
+| 2026-12-30 | R. Kirisshoban | KIR-2 moved to Review on `feature/KIR-2-fee-service-payment-model`: implemented `FeesService` + `/api/v1/fees/{zones,calculate}`, `CodPaymentModel` (unique `orderId` & `collectionId`, immutable `amountCollected`), read-only payment summary APIs (`/orders/:orderId/invoice`, `/rider/payments/history`, `/admin/payments`), and credential-free `notification.adapters.ts` (noop + in-memory doubles, `PUSH_PROVIDER` env default). Added `fees.api.test.ts` and `cod-payment-and-adapters.test.ts`. Verified: `tsc --noEmit` (0 errors), `npm test` (98/98 passed). |
+| 2026-12-30 | R. Kirisshoban | KIR-1 moved to Review on `feature/KIR-1-cod-and-corrections-contract`: published COD collection, invoice, rider history & audited corrections contract (`docs/payments/KIR-1-cod-and-corrections-contract.md`) confirming Sharupan's reconciliation rules, plus Socket.IO/FCM event contract & provider feasibility notes (`docs/payments/KIR-1-notifications-and-providers-contract.md`); extended `packages/shared/src/schemas/payment.schema.ts`, added `packages/shared/src/schemas/notification.schema.ts`, and added unit tests (`payment-contract.unit.test.ts`, `notification-contract.unit.test.ts`). Verified: `backend` & `admin` `tsc --noEmit` (0 errors), 45/45 backend unit tests passed. Ready for Subasinghe's review and service-provider earnings sign-off. |
+| 2026-12-29 | R. Kirisshoban | KIR-1 moved to In Progress on `feature/KIR-1-fee-calculation-contract`: published fee calculation contract (`docs/payments/KIR-1-fee-calculation-contract.md`) aligned with Stitch project `15844911321149223708` and Dilrukshi's `settings` model, added shared Zod schemas and pure fee/earnings calculator (`packages/shared/src/schemas/fee.schema.ts`), and added unit tests (`backend/src/test/fee-contract.unit.test.ts`, 7 passed). Open: zoneId fallback mapping (`order.adapters.ts`), `DeliveryFeeAdapter` input, and rider earnings percentage confirmation. |
 | 2026-12-27 | M. Sharupan | SHA-3 started on `feature/SHA-3-report-feedback-api-tests`: API tests for reports and feedback with real accounts, permissions and a database. They found a bug, now fixed: an impossible or reversed date in `GET /admin/feedback` returned 500 instead of 422. `npm test`: 51 passed. |
 | 2026-12-27 | M. Sharupan | PR #17 (order actions, reconciliation) and PR #18 (Next.js 16.4.6) merged into `develop`. GitHub shows no partner approval on either, so Dilrukshi's review is still wanted. |
 | 2026-12-27 | M. Sharupan | SHA-2 on `feature/SHA-2-order-actions-reconciliation`: Assign/Reassign now choose a rider; Unassign removed (not allowed by `ORDER_TRANSITIONS`); new `/reconciliation` screen and correction form on **sample data**, with proposed payment types and tested reconciliation rules in `packages/shared`. Order buttons are still off. Adds a sidebar link, so it **needs Dilrukshi's review**. Needs agreement: rider list and `expectedRiderId` (Subasinghe), status request body (Uthkarsha), payment fields and state rules (Kirisshoban). `npm test`: 37 passed. |

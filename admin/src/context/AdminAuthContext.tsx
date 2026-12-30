@@ -56,7 +56,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             setAdminUser(user);
           }
         }
-      } catch (err) {
+      } catch {
         console.warn('[AdminAuth] Session expired or invalid');
         localStorage.removeItem(ADMIN_TOKEN_KEY);
         setToken(null);
@@ -72,7 +72,9 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   /**
    * Login with email and password
    */
-  const login = useCallback(async (email: string, pass: string): Promise<void> => {
+  const login = useCallback(async (_email: string, _pass: string): Promise<void> => {
+    void _email;
+    void _pass;
     setIsLoading(true);
     setError(null);
 
@@ -96,8 +98,8 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setToken(devToken);
       setAdminUser(user);
       router.replace('/');
-    } catch (err: any) {
-      const msg = err?.message || 'Login failed';
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Login failed';
       setError(msg);
       throw err;
     } finally {
@@ -108,7 +110,8 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   /**
    * Fast dev login
    */
-  const loginWithDevToken = useCallback(async (email = 'admin@unideliver.lk'): Promise<void> => {
+  const loginWithDevToken = useCallback(async (_email = 'admin@unideliver.lk'): Promise<void> => {
+    void _email;
     setIsLoading(true);
     setError(null);
 
@@ -125,8 +128,8 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setToken(devToken);
       setAdminUser(user);
       router.replace('/');
-    } catch (err: any) {
-      setError(err?.message || 'Failed to authenticate');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to authenticate');
     } finally {
       setIsLoading(false);
     }

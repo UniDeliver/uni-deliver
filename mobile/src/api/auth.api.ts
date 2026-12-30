@@ -2,6 +2,8 @@ import { apiClient } from './client';
 import type {
   UserDto,
   UpdateProfileInput,
+  CreateAddressInput,
+  UpdateAddressInput,
   AuthTokenResponse,
   ForgotPasswordResponse,
   RegisterInput,
@@ -32,6 +34,23 @@ export const authApi = {
   /** PATCH /users/me */
   updateMe: (input: UpdateProfileInput) =>
     apiClient<{ user: UserDto }>('/users/me', { method: 'PATCH', body: JSON.stringify(input) }),
+
+  /** POST /users/me/addresses */
+  addAddress: (input: CreateAddressInput) =>
+    apiClient<{ user: UserDto }>('/users/me/addresses', { method: 'POST', body: JSON.stringify(input) }),
+
+  /** PATCH /users/me/addresses/:addressId */
+  updateAddress: (addressId: string, input: UpdateAddressInput) =>
+    apiClient<{ user: UserDto }>(`/users/me/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }),
+
+  /** DELETE /users/me/addresses/:addressId */
+  deleteAddress: (addressId: string) =>
+    apiClient<{ user: UserDto }>(`/users/me/addresses/${encodeURIComponent(addressId)}`, {
+      method: 'DELETE',
+    }),
 
   /** POST /users/me/push-token */
   registerPushToken: (token: string) => post<{ message: string }>('/users/me/push-token', { token }, false),

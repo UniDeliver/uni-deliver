@@ -6,7 +6,7 @@ import { Role } from '@unideliver/shared';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AdminRealtimeProvider, useAdminRealtime } from '../../src/context/AdminRealtimeContext';
-import { Icon, IconName } from '../../src/components/icons';
+import { Icon } from '../../src/components/icons';
 import { Avatar } from '../../src/components/ui';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -114,15 +114,15 @@ function RealtimeStatus() {
 }
 
 const navItems = [
-  { label: 'Overview', href: '/', icon: '📊' },
-  { label: 'Orders', href: '/orders', icon: '📦' },
-  { label: 'Restaurants', href: '/restaurants', icon: '🍽️' },
-  { label: 'Riders', href: '/riders', icon: '🛵' },
-  { label: 'Customers', href: '/customers', icon: '👥' },
-  { label: 'Settings & Fees', href: '/settings', icon: '⚙️' },
-  { label: 'Reports', href: '/reports', icon: '📈' },
-  { label: 'Feedback', href: '/feedback', icon: '💬' },
-];
+  { label: 'Overview', href: '/', icon: 'dashboard' },
+  { label: 'Orders', href: '/orders', icon: 'orders' },
+  { label: 'Restaurants', href: '/restaurants', icon: 'store' },
+  { label: 'Riders', href: '/riders', icon: 'bike' },
+  { label: 'Customers', href: '/customers', icon: 'users' },
+  { label: 'Settings & Fees', href: '/settings', icon: 'settings' },
+  { label: 'Reports', href: '/reports', icon: 'chart' },
+  { label: 'Feedback', href: '/feedback', icon: 'chat' },
+] as const;
 
 function ActiveNavLinks() {
   return <NavLinks pathname={usePathname()} />;

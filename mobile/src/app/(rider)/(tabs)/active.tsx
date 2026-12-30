@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { OrderStatus, type RiderActiveOrderDto } from '@unideliver/shared';
 import { riderApi } from '@/api/rider.api';
 import { RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
+import { useRiderRealtimeRefresh } from '@/features/rider/RiderRealtimeProvider';
 import { formatLkr } from '@/lib/currency';
 import { Brand, Font, Radius } from '@/theme/brand';
 
@@ -30,9 +32,13 @@ export default function RiderActiveScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  useRiderRealtimeRefresh(() => { void load(true); });
 
   const nextStatus = (status: OrderStatus): OrderStatus | null => {
     if (status === OrderStatus.ACCEPTED) return OrderStatus.PREPARING;

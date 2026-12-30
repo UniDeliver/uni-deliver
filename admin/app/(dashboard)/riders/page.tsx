@@ -64,8 +64,8 @@ export default function AdminRidersPage() {
       const next = user.status === AccountStatus.ACTIVE ? AccountStatus.SUSPENDED : AccountStatus.ACTIVE;
       await usersApi.updateStatus(token, user.id, next);
       query.reload();
-    } catch (err: any) {
-      setActionError(err?.message ?? 'Failed to update rider status');
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update rider status');
     } finally {
       setBusyId(null);
     }
@@ -88,8 +88,8 @@ export default function AdminRidersPage() {
       setPassword('');
       setShowCreate(false);
       query.reload();
-    } catch (err: any) {
-      setFormError(err?.message ?? 'Could not create rider');
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Could not create rider');
     } finally {
       setCreating(false);
     }

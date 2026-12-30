@@ -3,6 +3,7 @@ import {
   ReportSummaryResponse,
   computeDailyBreakdown,
   computeLiveSnapshot,
+  computePlacedByHour,
   computeReportSummary,
   localRangeUtc,
 } from '@unideliver/shared';
@@ -76,6 +77,7 @@ export class ReportsService {
     return {
       summary: computeReportSummary(records, from, to),
       daily: computeDailyBreakdown(records, from, to),
+      placedByHour: computePlacedByHour(records, from, to),
       live: computeLiveSnapshot(active.map(o => toReportRecord(o, names))),
       generatedAt: new Date().toISOString(),
     };

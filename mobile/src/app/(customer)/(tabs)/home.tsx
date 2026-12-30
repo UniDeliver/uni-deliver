@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
   DROP_OFF_POINTS,
   OrderStatus,
@@ -21,6 +21,7 @@ import {
   type DropOffPointId,
 } from '@unideliver/shared';
 import { authApi } from '@/api/auth.api';
+import { catalogueApi, type CatalogueRestaurantDto } from '@/api/catalogue.api';
 import { ApiError } from '@/api/client';
 import { ordersApi } from '@/api/orders.api';
 import { useAuth } from '@/features/auth';
@@ -53,26 +54,37 @@ export default function CustomerHomeScreen() {
   const [activeOrder, setActiveOrder] = useState<CustomerOrderListItemDto | null>(null);
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [liveRestaurants, setLiveRestaurants] = useState<CatalogueRestaurantDto[] | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
   const [showAllOutlets, setShowAllOutlets] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const [selectedOutlet, setSelectedOutlet] = useState<OutletPreview | null>(null);
 
-  const refreshOrders = useCallback(async () => {
+  const refreshData = useCallback(async () => {
     setOrdersRefreshing(true);
     try {
-      const result = await ordersApi.listMine({ page: 1, limit: 100 });
-      setActiveOrder(result.items.find(isActiveOrder) ?? null);
-      setOrdersError(null);
-    } catch (requestError) {
-      setOrdersError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : "Couldn't refresh your active order. Pull down to retry.",
-      );
+      const [ordersRes, restRes] = await Promise.allSettled([
+        ordersApi.listMine({ page: 1, limit: 100 }),
+        catalogueApi.listRestaurants({ limit: 30 }),
+      ]);
+      if (ordersRes.status === 'fulfilled') {
+        setActiveOrder(ordersRes.value.items.find(isActiveOrder) ?? null);
+        setOrdersError(null);
+      } else {
+        const err = ordersRes.reason;
+        setOrdersError(
+          err instanceof ApiError
+            ? err.message
+            : "Couldn't refresh your active order. Pull down to retry.",
+        );
+      }
+      if (restRes.status === 'fulfilled' && Array.isArray(restRes.value) && restRes.value.length > 0) {
+        setLiveRestaurants(restRes.value);
+      } else {
+        setLiveRestaurants(null);
+      }
     } finally {
       setOrdersRefreshing(false);
     }
@@ -80,19 +92,41 @@ export default function CustomerHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void refreshOrders();
-    }, [refreshOrders]),
+      void refreshData();
+    }, [refreshData]),
   );
-  useOrderRefresh(refreshOrders);
+  useOrderRefresh(refreshData);
 
   const activeDropOffLabel = useMemo(() => {
     const match = DROP_OFF_POINTS.find(p => p.id === user?.dropOffPoint);
     return match?.label ?? 'Campus entrance';
   }, [user?.dropOffPoint]);
 
+  const catalogOutlets = useMemo<OutletPreview[]>(() => {
+    if (!liveRestaurants || liveRestaurants.length === 0) {
+      return POPULAR_OUTLETS_FIXTURE;
+    }
+    return liveRestaurants.map((r, i) => {
+      const fallback = POPULAR_OUTLETS_FIXTURE[i % POPULAR_OUTLETS_FIXTURE.length];
+      const normalizedCats = r.categories
+        .map(c => c.toLowerCase())
+        .filter((c): c is CategoryId => c === 'meals' || c === 'snacks' || c === 'drinks' || c === 'essentials');
+      return {
+        id: r._id,
+        name: r.name,
+        tags: r.categories.length > 0 ? r.categories.join(' • ') : r.area,
+        categories: normalizedCats.length > 0 ? normalizedCats : ['meals'],
+        eta: '20 - 30 min',
+        deliveryFeeLkr: 100,
+        isOpen: r.isOpen,
+        image: r.imageUrl ? { uri: r.imageUrl } : fallback.image,
+      };
+    });
+  }, [liveRestaurants]);
+
   const filteredOutlets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = POPULAR_OUTLETS_FIXTURE.filter(outlet => {
+    const list = catalogOutlets.filter(outlet => {
       if (selectedCategory && !outlet.categories.includes(selectedCategory)) {
         return false;
       }
@@ -106,7 +140,7 @@ export default function CustomerHomeScreen() {
       return list.slice(0, 2);
     }
     return list;
-  }, [searchQuery, selectedCategory, showAllOutlets]);
+  }, [catalogOutlets, searchQuery, selectedCategory, showAllOutlets]);
 
   const handleSelectDropOff = async (pointId: DropOffPointId) => {
     setSavingLocation(true);
@@ -139,7 +173,7 @@ export default function CustomerHomeScreen() {
           <RefreshControl
             refreshing={ordersRefreshing}
             onRefresh={() => {
-              void refreshOrders();
+              void refreshData();
             }}
             tintColor={Brand.green}
             colors={[Brand.green]}
@@ -332,7 +366,7 @@ export default function CustomerHomeScreen() {
                 key={outlet.id}
                 style={styles.outletCard}
                 activeOpacity={0.85}
-                onPress={() => setSelectedOutlet(outlet)}
+                onPress={() => router.push(`/(customer)/(tabs)/restaurant/${outlet.id}` as Href)}
               >
                 <View style={styles.outletImageWrap}>
                   <Image source={outlet.image} style={styles.outletImage} />
@@ -388,45 +422,6 @@ export default function CustomerHomeScreen() {
                 );
               })}
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* Outlet Preview Modal */}
-      <Modal
-        visible={Boolean(selectedOutlet)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedOutlet(null)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedOutlet(null)}>
-          <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
-            {selectedOutlet && (
-              <>
-                <Image source={selectedOutlet.image} style={styles.modalHeroImg} />
-                <Text style={styles.modalTitle}>{selectedOutlet.name}</Text>
-                <Text style={styles.modalSub}>{selectedOutlet.tags}</Text>
-                <View style={styles.modalMetaRow}>
-                  <Text style={styles.modalMetaPill}>⏱ {selectedOutlet.eta}</Text>
-                  <Text style={styles.modalMetaPill}>🛵 LKR {selectedOutlet.deliveryFeeLkr} delivery</Text>
-                </View>
-                <Text style={styles.fixtureNote}>
-                  Preview data — live menu items will appear here once the catalogue API is connected.
-                </Text>
-                <TouchableOpacity
-                  style={styles.modalCloseBtn}
-                  onPress={() => {
-                    setSelectedOutlet(null);
-                    router.push('/(customer)/(tabs)/cart');
-                  }}
-                >
-                  <Text style={styles.modalCloseText}>Open Cart & Checkout</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => setSelectedOutlet(null)}>
-                  <Text style={styles.modalSecondaryText}>Close</Text>
-                </TouchableOpacity>
-              </>
-            )}
           </Pressable>
         </Pressable>
       </Modal>

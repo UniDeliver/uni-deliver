@@ -10,11 +10,15 @@ import { adminApiClient } from '../../lib/api';
  */
 
 /**
- * The write endpoints these adapters call (PATCH /admin/orders/:id/assign and /status) do not
- * exist yet: assignment is Subasinghe's (SUB) and status changes are Uthkarsha's (UTH). Set this
- * to true once both are merged.
+ * Which backend endpoints the buttons may use. Each owner's part is turned on separately: set it to
+ * true once that endpoint is merged into `develop`.
  */
-export const ORDER_ACTIONS_LIVE = false;
+export const ORDER_ENDPOINTS_LIVE = {
+  /** PATCH /admin/orders/:id/assign and GET /admin/riders?available=true: Subasinghe (SUB-1). */
+  assignment: false,
+  /** PATCH /admin/orders/:id/status: Uthkarsha (UTH-1). */
+  status: false,
+};
 
 export type OrderActionId = 'assign' | 'reassign' | 'mark_preparing' | 'cancel' | 'advance';
 
@@ -22,6 +26,8 @@ export interface OrderActionSpec {
   id: OrderActionId;
   label: string;
   owner: 'Subasinghe (SUB-1)' | 'Uthkarsha (UTH-1)';
+  /** The endpoint this action needs. */
+  endpoint: keyof typeof ORDER_ENDPOINTS_LIVE;
   reasonRequired: boolean;
   /** The admin must choose a rider before confirming. */
   needsRider?: boolean;
@@ -29,11 +35,11 @@ export interface OrderActionSpec {
 }
 
 const SPECS: Record<OrderActionId, OrderActionSpec> = {
-  assign: { id: 'assign', label: 'Assign rider', owner: 'Subasinghe (SUB-1)', reasonRequired: false, needsRider: true },
-  reassign: { id: 'reassign', label: 'Reassign rider', owner: 'Subasinghe (SUB-1)', reasonRequired: true, needsRider: true },
-  mark_preparing: { id: 'mark_preparing', label: 'Mark preparing', owner: 'Uthkarsha (UTH-1)', reasonRequired: false },
-  cancel: { id: 'cancel', label: 'Cancel order', owner: 'Uthkarsha (UTH-1)', reasonRequired: true, danger: true },
-  advance: { id: 'advance', label: 'Advance status', owner: 'Uthkarsha (UTH-1)', reasonRequired: true },
+  assign: { id: 'assign', label: 'Assign rider', owner: 'Subasinghe (SUB-1)', endpoint: 'assignment', reasonRequired: false, needsRider: true },
+  reassign: { id: 'reassign', label: 'Reassign rider', owner: 'Subasinghe (SUB-1)', endpoint: 'assignment', reasonRequired: true, needsRider: true },
+  mark_preparing: { id: 'mark_preparing', label: 'Mark preparing', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: false },
+  cancel: { id: 'cancel', label: 'Cancel order', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: true, danger: true },
+  advance: { id: 'advance', label: 'Advance status', owner: 'Uthkarsha (UTH-1)', endpoint: 'status', reasonRequired: true },
 };
 
 /**
@@ -46,7 +52,7 @@ export function allowedOrderActions(status: OrderStatus, hasRider: boolean): Ord
   const ids: OrderActionId[] = [];
   if (status === OrderStatus.PENDING && !hasRider) ids.push('assign');
   if (hasRider && (status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING)) ids.push('reassign');
-  if (status === OrderStatus.ACCEPTED) ids.push('unassign', 'mark_preparing');
+  if (status === OrderStatus.ACCEPTED) ids.push('mark_preparing');
   if (status === OrderStatus.PREPARING || status === OrderStatus.PICKED_UP) ids.push('advance');
   if (status === OrderStatus.PENDING || status === OrderStatus.ACCEPTED || status === OrderStatus.PREPARING) ids.push('cancel');
   return ids.map(id => SPECS[id]);
@@ -66,11 +72,11 @@ export interface OrderActionInput {
   expectedRiderId?: string;
 }
 
-/** Riders the admin can choose from. The endpoint does not exist yet (requested from SUB-1). */
+/** Riders the admin can choose from. */
 export const listAvailableRiders = (token: string | null) =>
   adminApiClient<AdminAvailableRiderDto[]>('/admin/riders?available=true', token);
 
-/** Calls the owning service. The endpoints do not exist yet; see §5 of the operations spec. */
+/** Calls the owning service; see §5 of the operations spec. */
 export async function runOrderAction(token: string | null, action: OrderActionId, input: OrderActionInput): Promise<void> {
   const id = encodeURIComponent(input.orderId);
   const send = (path: string, body: object) =>
@@ -87,16 +93,6 @@ export async function runOrderAction(token: string | null, action: OrderActionId
           expectedRiderId: input.expectedRiderId,
           reason: input.reason,
         } : {}),
-      });
-      return;
-    case 'reassign':
-      if (!input.riderId) throw new Error('Choose a rider first');
-      // `expectedRiderId` is a proposed name; confirm it with Subasinghe before going live.
-      await send(`/admin/orders/${id}/assign`, {
-        riderId: input.riderId,
-        expectedStatus: input.expectedStatus,
-        expectedRiderId: input.currentRiderId,
-        reason: input.reason,
       });
       return;
     case 'mark_preparing':

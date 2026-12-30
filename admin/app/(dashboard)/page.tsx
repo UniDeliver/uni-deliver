@@ -11,21 +11,21 @@ import {
   ErrorState,
   Kpi,
   KpiSkeleton,
+  LiveNotice,
   OrderStatusBadge,
   PageHeader,
   PaymentBadge,
   SampleDataBanner,
   SkeletonRows,
-  StaleNotice,
   Table,
   Td,
 } from '../../src/components/ui';
 import { Icon } from '../../src/components/icons';
-import { useAdminQuery } from '../../src/hooks/useAdminQuery';
-import { useAdminOrderRealtime } from '../../src/hooks/useAdminOrderRealtime';
+import { LIVE_REFRESH_MS, useAdminQuery } from '../../src/hooks/useAdminQuery';
 import { feedbackApi } from '../../src/features/feedback/api';
 import { ordersSource } from '../../src/features/orders/source';
 import { reportsApi } from '../../src/features/reports/api';
+import { OrdersByHourChart } from '../../src/features/reports/OrdersByHourChart';
 import {
   formatLkr,
   formatLocalDate,
@@ -49,12 +49,21 @@ const ACTIVE = [
  */
 export default function AdminOverviewPage() {
   const today = todayLocal();
-  const report = useAdminQuery(`report:${today}`, token => reportsApi.summary(token, today, today));
-  const complaints = useAdminQuery('feedback:open', token =>
-    feedbackApi.list(token, new URLSearchParams({ status: 'open,in_review', kind: 'complaint', limit: '5' })),
+  const report = useAdminQuery(`report:${today}`, token => reportsApi.summary(token, today, today), {
+    refreshMs: LIVE_REFRESH_MS,
+  });
+  const complaints = useAdminQuery(
+    'feedback:open',
+    token => feedbackApi.list(token, new URLSearchParams({ status: 'open,in_review', kind: 'complaint', limit: '5' })),
+    { refreshMs: LIVE_REFRESH_MS },
   );
-  const live = useAdminQuery('orders:live', token => ordersSource.list(token, { status: ACTIVE, page: 1, limit: 8 }));
-  useAdminOrderRealtime({ reloadOrders: live.reload, reloadSummary: report.reload });
+  const live = useAdminQuery('orders:live', token => ordersSource.list(token, { status: ACTIVE, page: 1, limit: 8 }), {
+    refreshMs: LIVE_REFRESH_MS,
+  });
+  // The page is only as fresh as its oldest panel.
+  const panels = [report, complaints, live];
+  const loadedAt = panels.flatMap(p => p.updatedAt ?? []);
+  const updatedAt = loadedAt.length ? Math.min(...loadedAt) : null;
 
   const s = report.data?.summary;
   const liveSnap = report.data?.live;
@@ -67,7 +76,7 @@ export default function AdminOverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Operations overview" subtitle={`Today · ${formatLocalDate(today)} (Asia/Colombo)`}>
-        {report.stale && <StaleNotice />}
+        <LiveNotice updatedAt={updatedAt} stale={panels.some(p => p.stale)} />
         <Button
           onClick={() => {
             report.reload();
@@ -230,6 +239,10 @@ export default function AdminOverviewPage() {
           </ul>
         </Card>
       </div>
+
+      <Card title="Orders placed today, by hour">
+        {report.data ? <OrdersByHourChart hours={report.data.placedByHour} /> : <SkeletonRows rows={3} />}
+      </Card>
     </div>
   );
 }

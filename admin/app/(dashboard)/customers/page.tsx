@@ -55,8 +55,8 @@ export default function AdminCustomersPage() {
       const next = user.status === AccountStatus.ACTIVE ? AccountStatus.SUSPENDED : AccountStatus.ACTIVE;
       await usersApi.updateStatus(token, user.id, next);
       query.reload();
-    } catch (err: any) {
-      setActionError(err?.message ?? 'Failed to update customer status');
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update customer status');
     } finally {
       setBusyId(null);
     }

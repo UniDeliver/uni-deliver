@@ -45,7 +45,7 @@ export function OrderActionDialog({
         expectedStatus: order.status,
         reason: reason.trim() || undefined,
         riderId: riderId || undefined,
-        currentRiderId: order.riderId,
+        expectedRiderId: order.riderId ?? undefined,
       });
       onDone();
     } catch (err) {
