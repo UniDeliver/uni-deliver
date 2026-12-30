@@ -2,6 +2,7 @@ import React from 'react';
 import { Stack, Redirect } from 'expo-router';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { useAuth } from '@/features/auth';
+import { RiderRealtimeProvider } from '@/features/rider/RiderRealtimeProvider';
 import { Role } from '@unideliver/shared';
 import { Brand } from '@/theme/brand';
 
@@ -26,9 +27,11 @@ export default function RiderLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.cream } }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    </Stack>
+    <RiderRealtimeProvider key={user.id}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Brand.cream } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
+    </RiderRealtimeProvider>
   );
 }
 
