@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -7,6 +7,7 @@ import { OrderStatus, type RiderActiveOrderDto } from '@unideliver/shared';
 import { riderApi } from '@/api/rider.api';
 import { RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
 import { useRiderRealtimeRefresh } from '@/features/rider/RiderRealtimeProvider';
+import { createRiderRefreshCoordinator } from '@/features/rider/rider-realtime.events';
 import { formatLkr } from '@/lib/currency';
 import { Brand, Font, Radius } from '@/theme/brand';
 
@@ -16,29 +17,44 @@ export default function RiderActiveScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const isFocused = useRef(false);
+
+  const refreshCoordinator = useMemo(() => createRiderRefreshCoordinator({
+    load: riderApi.listActive,
+    onData: page => {
+      setOrders(page.items);
+      setError(null);
+    },
+    onError: err => {
+      setError(err instanceof Error ? err.message : 'Could not load active deliveries.');
+    },
+  }), []);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
-    try {
-      const page = await riderApi.listActive();
-      setOrders(page.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load active deliveries.');
-    } finally {
+    await refreshCoordinator.request();
+    if (isFocused.current) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [refreshCoordinator]);
 
   useFocusEffect(
     useCallback(() => {
+      isFocused.current = true;
       void load();
-    }, [load]),
+      return () => {
+        isFocused.current = false;
+        refreshCoordinator.cancel();
+      };
+    }, [load, refreshCoordinator]),
   );
 
-  useRiderRealtimeRefresh(() => { void load(true); });
+  useRiderRealtimeRefresh(() => {
+    if (isFocused.current) void load(true);
+  });
 
   const nextStatus = (status: OrderStatus): OrderStatus | null => {
     if (status === OrderStatus.ACCEPTED) return OrderStatus.PREPARING;
