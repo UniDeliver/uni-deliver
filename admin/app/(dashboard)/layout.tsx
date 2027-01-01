@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useAdminAuth } from '../../src/context/AdminAuthContext';
 import { Role } from '@unideliver/shared';
 import { useRouter, usePathname } from 'next/navigation';
@@ -33,27 +33,50 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <AdminRealtimeProvider token={token} role={adminUser.role}>
-      <DashboardShell adminUser={adminUser} logout={logout}>
-        {children}
-      </DashboardShell>
-    </AdminRealtimeProvider>
+    <DashboardShell adminUser={adminUser} token={token} logout={logout}>
+      {children}
+    </DashboardShell>
   );
 }
 
 function DashboardShell({
   adminUser,
+  token,
   logout,
   children,
 }: {
   adminUser: NonNullable<ReturnType<typeof useAdminAuth>['adminUser']>;
+  token: string | null;
   logout: ReturnType<typeof useAdminAuth>['logout'];
   children: React.ReactNode;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [menuOpen]);
+
   return (
     <div className="min-h-screen flex bg-surface text-ink">
-      {/* Sidebar */}
-      <aside className="w-64 bg-surface-low flex flex-col justify-between py-6 px-4 fixed h-full z-20 overflow-y-auto">
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          className="fixed inset-0 z-20 bg-primary/40 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside
+        id="admin-navigation"
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col justify-between overflow-y-auto bg-surface-low px-4 py-6 transition-transform lg:visible lg:translate-x-0 ${
+          menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
+        }`}
+      >
         <div className="space-y-6">
           <div className="px-2 flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center">
@@ -63,11 +86,19 @@ function DashboardShell({
               <h1 className="font-bold text-[17px] leading-tight text-primary">Uni Deliver</h1>
               <p className="text-[11px] uppercase font-semibold tracking-wider text-ink-soft">Operations Hub</p>
             </div>
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              className="ml-auto rounded-lg p-2 text-ink-soft hover:bg-surface-container lg:hidden"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
           </div>
 
           {/* usePathname suspends on dynamic routes (cacheComponents), so the links sit in Suspense. */}
           <Suspense fallback={<NavLinks pathname={null} />}>
-            <ActiveNavLinks />
+            <ActiveNavLinks onNavigate={() => setMenuOpen(false)} />
           </Suspense>
         </div>
 
@@ -92,13 +123,51 @@ function DashboardShell({
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 ml-64 p-8 overflow-y-auto">
-        <RealtimeStatus />
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:ml-64 lg:p-8">
+        <div className="mb-4 flex items-center justify-between lg:hidden">
+          <div className="flex items-center gap-2 font-bold text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+              <Icon name="truck" className="h-5 w-5" />
+            </span>
+            Uni Deliver
+          </div>
+          <button
+            type="button"
+            aria-controls="admin-navigation"
+            aria-expanded={menuOpen}
+            className="rounded-full bg-card px-4 py-2 text-label font-semibold text-ink shadow-card"
+            onClick={() => setMenuOpen(true)}
+          >
+            Menu
+          </button>
+        </div>
         <Suspense fallback={<span className="block w-6 h-6 border-4 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />}>
-          {children}
+          <DashboardRouteContent token={token} role={adminUser.role}>
+            {children}
+          </DashboardRouteContent>
         </Suspense>
       </main>
     </div>
+  );
+}
+
+function DashboardRouteContent({
+  token,
+  role,
+  children,
+}: {
+  token: string | null;
+  role: Role;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  if (pathname.startsWith('/restaurants')) return children;
+
+  return (
+    <AdminRealtimeProvider token={token} role={role}>
+      <RealtimeStatus />
+      {children}
+    </AdminRealtimeProvider>
   );
 }
 
@@ -124,11 +193,11 @@ const navItems = [
   { label: 'Feedback', href: '/feedback', icon: 'chat' },
 ] as const;
 
-function ActiveNavLinks() {
-  return <NavLinks pathname={usePathname()} />;
+function ActiveNavLinks({ onNavigate }: { onNavigate: () => void }) {
+  return <NavLinks pathname={usePathname()} onNavigate={onNavigate} />;
 }
 
-function NavLinks({ pathname }: { pathname: string | null }) {
+function NavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
   return (
     <nav className="space-y-1">
       {navItems.map((item) => {
@@ -143,6 +212,7 @@ function NavLinks({ pathname }: { pathname: string | null }) {
                 ? 'bg-brand text-white'
                 : 'text-ink-soft hover:text-ink hover:bg-surface-container'
             }`}
+            onClick={onNavigate}
           >
             <Icon name={item.icon} />
             {item.label}
