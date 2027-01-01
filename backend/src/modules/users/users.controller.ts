@@ -1,7 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { UsersService } from './users.service';
 import { AppError } from '../../utils/errors';
-import { AdminRiderListQuery } from '@unideliver/shared';
+import {
+  adminRiderParamsSchema,
+  AdminRiderListQuery,
+} from '@unideliver/shared';
 
 export class UsersController {
   /**
@@ -108,6 +111,29 @@ export class UsersController {
     try {
       const riders = await UsersService.listRiders(req.query as AdminRiderListQuery);
       res.status(200).json({ data: riders });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * GET /api/v1/admin/riders/:id
+   */
+  static async getRiderDetails(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const params = adminRiderParamsSchema.safeParse(req.params);
+      if (!params.success) {
+        throw AppError.validationError(
+          'Invalid request parameters',
+          params.error.issues.map(issue => ({
+            path: issue.path.join('.'),
+            message: issue.message,
+          })),
+        );
+      }
+
+      const rider = await UsersService.getRiderDetails(params.data.id);
+      res.status(200).json({ data: { rider } });
     } catch (error) {
       next(error);
     }
