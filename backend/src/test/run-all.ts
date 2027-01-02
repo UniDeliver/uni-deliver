@@ -10,6 +10,8 @@ const testFiles = [
   'src/test/reconciliation.unit.test.ts',
   'src/test/report-csv.unit.test.ts',
   'src/test/rider-order-summary.unit.test.ts',
+  'src/test/rider-account-details.api.test.ts',
+  'src/test/rider-account-rules.api.test.ts',
   'src/test/order-contract.unit.test.ts',
   'src/test/catalogue-contract.unit.test.ts',
   'src/test/fee-contract.unit.test.ts',
