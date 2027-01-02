@@ -199,8 +199,16 @@ export default function MenuManagementPage() {
             restaurant={restaurant}
             menuItems={restaurantItems}
             onAdd={name => addCategory(restaurant.id, name)}
-            onRename={(oldName, newName) => renameCategory(restaurant.id, oldName, newName)}
-            onDelete={name => deleteCategory(restaurant.id, name)}
+            onRename={(oldName, newName) => {
+              const renamed = renameCategory(restaurant.id, oldName, newName);
+              if (renamed && categoryFilter === oldName) setCategoryFilter(newName.trim());
+              return renamed;
+            }}
+            onDelete={name => {
+              const deleted = deleteCategory(restaurant.id, name);
+              if (deleted && categoryFilter === name) setCategoryFilter('');
+              return deleted;
+            }}
           />
 
           {(addingItem || formItem) && (
