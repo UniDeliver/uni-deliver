@@ -156,7 +156,16 @@ export default function OrderDetailPage() {
               ) : (
                 <div className="text-warn">Not collected yet</div>
               )}
-              <p className="text-outline pt-1">Corrections will appear here once Kirisshoban&apos;s payment service (KIR-3) is live.</p>
+              {order.payment.corrections.length > 0 && (
+                <div className="pt-1 space-y-1">
+                  <div>The rider recorded {formatLkr(order.payment.originalCollected ?? 0)}</div>
+                  {order.payment.corrections.map(c => (
+                    <div key={c.id} className="text-ink-soft break-words">
+                      {formatDateTime(c.at)}: corrected by {c.amount > 0 ? '+' : ''}{formatLkr(c.amount)}. {c.reason}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
 

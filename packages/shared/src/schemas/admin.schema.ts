@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AccountStatus, OrderStatus, PaymentStatus, Role } from '../enums';
 import { REPORT_MAX_RANGE_DAYS, isLocalDate, localRangeDays } from '../reporting/time';
 import type { LiveSnapshot, ReportSummary } from '../reporting/metrics';
+import type { PaymentCorrectionDto } from './payment.schema';
 import type { RiderProfile } from '../types/auth.types';
 
 /**
@@ -165,14 +166,22 @@ export interface AdminOrderDetailDto extends AdminOrderRowDto {
   customerPhoneMasked: string;
   riderPhoneMasked: string | null;
   statusHistory: { status: OrderStatus; at: string; byRole: string; note?: string }[];
-  payment: { status: PaymentStatus; expected: number; amountCollected: number | null; collectedAt: string | null };
+  payment: {
+    status: PaymentStatus;
+    expected: number;
+    /** After corrections. */
+    amountCollected: number | null;
+    collectedAt: string | null;
+    /** What the rider recorded, before corrections. */
+    originalCollected: number | null;
+    corrections: PaymentCorrectionDto[];
+  };
   cancellation: { byRole: string; reason?: string; at: string } | null;
   feedbackTicketNos: string[];
 }
 
 /**
  * One choice in the admin rider picker: GET /admin/riders?available=true (owner: Subasinghe).
- * PROPOSED: the endpoint does not exist yet and is not in the SUB-1 contract.
  */
 export interface AdminAvailableRiderDto {
   id: string;

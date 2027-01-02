@@ -59,6 +59,8 @@ export function toAdminOrderDetail(
   o: LeanOrder,
   people: Map<string, PersonInfo>,
   feedbackTicketNos: string[],
+  /** The order's COD payment (KIR-3), when cash has been recorded. */
+  codPayment: LeanOrder | null,
 ): AdminOrderDetailDto {
   const row = toAdminOrderRow(o, people);
   return {
@@ -94,6 +96,14 @@ export function toAdminOrderDetail(
       expected: o.payment?.expected ?? o.pricing?.total ?? 0,
       amountCollected: o.payment?.amountCollected ?? null,
       collectedAt: iso(o.payment?.collectedAt),
+      originalCollected: codPayment?.amountCollected ?? o.payment?.amountCollected ?? null,
+      corrections: (codPayment?.corrections ?? []).map((c: LeanOrder) => ({
+        id: String(c._id),
+        amount: c.amount,
+        reason: c.reason,
+        byUserId: String(c.byUserId),
+        at: iso(c.at)!,
+      })),
     },
     cancellation: o.cancellation
       ? {

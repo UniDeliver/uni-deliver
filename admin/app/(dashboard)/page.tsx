@@ -22,6 +22,7 @@ import {
 } from '../../src/components/ui';
 import { Icon } from '../../src/components/icons';
 import { LIVE_REFRESH_MS, useAdminQuery } from '../../src/hooks/useAdminQuery';
+import { useAdminOrderRealtime } from '../../src/hooks/useAdminOrderRealtime';
 import { feedbackApi } from '../../src/features/feedback/api';
 import { ordersSource } from '../../src/features/orders/source';
 import { reportsApi } from '../../src/features/reports/api';
@@ -60,6 +61,7 @@ export default function AdminOverviewPage() {
   const live = useAdminQuery('orders:live', token => ordersSource.list(token, { status: ACTIVE, page: 1, limit: 8 }), {
     refreshMs: LIVE_REFRESH_MS,
   });
+  useAdminOrderRealtime({ reloadOrders: live.reload, reloadSummary: report.reload });
   // The page is only as fresh as its oldest panel.
   const panels = [report, complaints, live];
   const loadedAt = panels.flatMap(p => p.updatedAt ?? []);
