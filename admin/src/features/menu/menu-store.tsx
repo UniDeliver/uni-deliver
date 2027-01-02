@@ -133,7 +133,7 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
     if (newName === oldName) return true;
-    if (restaurant.categories.some(category => category.toLowerCase() === newName.toLowerCase())) {
+    if (restaurant.categories.some(category => category !== oldName && category.toLowerCase() === newName.toLowerCase())) {
       notify('A category with that name already exists.', 'error');
       return false;
     }
