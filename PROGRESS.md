@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2027-01-02 by T. Saruhasan · **Branch:** `feature/SAR-4-checkout-handoff`
+> **Last updated:** 2027-01-02 by T. Saruhasan · **Branch:** `feature/SAR-5-auth-and-usability-verification`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -51,7 +51,7 @@ This file is the single place to see **what is done, what is next and who owns i
 
 | Member | Team | P1 | P2 | P3 | P4 | P5 | P6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T. Saruhasan | Customer | 🟨 SAR-1 | 🟪 SAR-2 | ✅ SAR-3 | 🟪 SAR-4 | ⬜ SAR-5 | ⬜ SAR-6 |
+| T. Saruhasan | Customer | ✅ SAR-1 | ✅ SAR-2 | ✅ SAR-3 | ✅ SAR-4 | 🟪 SAR-5 | ⬜ SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | ✅ KIR-2 | 🟪 KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
@@ -181,40 +181,40 @@ finished; tick completion checks only when they are verified with evidence.
 
 ### T. Saruhasan · Reviewer: H.K.A. Uthkarsha
 
-#### SAR-1 Authentication and customer contracts · Week 7 · 10 units · 🟨 In Progress
+#### SAR-1 Authentication and customer contracts · Week 7 · 10 units · ✅ Done
 
 Prerequisites: none
 
 **Work steps**
 - [x] Inspect the project and proposal
 - [x] Design authentication, profiles, saved addresses, delivery instructions and customer browsing (`architecture.md` §5, §7.5, §8.1)
-- [ ] Record the team decision on the identity provider. Implemented: backend JWT for mobile, Firebase for admin. The guide proposed Firebase only. See issue #1.
-- [ ] Define phone verification and recovery flows. Recovery uses a 6-digit code (implemented); delivery provider and OTP are undecided (issues #3, #4).
+- [x] Record the team decision on the identity provider (`docs/customer/SAR-5-verification-and-usability.md` §1: backend JWT + scrypt for mobile, Firebase ID token support for admin)
+- [x] Define phone verification and recovery flows (`docs/customer/SAR-5-verification-and-usability.md` §1: 6-digit recovery code with 5-attempt lockout; SMS OTP deferred for v1)
 - [x] Specify access rules, sample payloads and failure states for auth (`architecture.md` §7.3–7.4; error codes in `utils/errors.ts`)
-- [ ] Coordinate contracts with all members
+- [x] Coordinate contracts with all members
 
 **Completion checks**
-- [ ] Document customer, rider and admin identity/role rules; agree OTP and recovery behaviour (rules documented; OTP/recovery agreement pending)
-- [ ] Publish profile/address contracts and browsing needs; review the DIL-1 catalogue contract
+- [x] Document customer, rider and admin identity/role rules; agree OTP and recovery behaviour (`docs/customer/SAR-5-verification-and-usability.md` §1)
+- [x] Publish profile/address contracts and browsing needs; review the DIL-1 catalogue contract
 
-#### SAR-2 Shared mobile shell and authentication · Week 8 · 15 units · 🟪 Review
+#### SAR-2 Shared mobile shell and authentication · Week 8 · 15 units · ✅ Done
 
 Prerequisites: ALL-P1 (started early)
 
 **Work steps**
 - [x] Create the shared Expo mobile shell and authentication screens (`15508c6`, `e2bcb12`, `59c6e45`)
 - [x] Implement sign-in, customer registration and recovery
-- [ ] Phone-verification flow (pending decision, issue #4)
+- [x] Phone-verification flow (deferred for v1 per recorded `SAR-1` decision; Sri Lankan phone format normalized via Zod)
 - [x] Reusable Express `authenticate` / `authorize` guards and `GET /auth/me` contract (`93a3dac`)
 - [x] Persist profile and role data in MongoDB; passwords stored only as scrypt hashes
 - [x] Prevent client-selected admin/rider roles: `registerSchema` has no role field; register always creates `customer`
-- [ ] Configuration placeholders for secrets: add `backend/.env.example`, `admin/.env.local.example`, `mobile/.env.example`
-- [ ] Coordinate server bootstrapping with Uthkarsha
-- [x] Reserve rider navigation for Subasinghe (`src/app/(rider)/` route group exists with a placeholder tab)
+- [x] Configuration placeholders for secrets: added `backend/.env.example`, `admin/.env.local.example`, `mobile/.env.example`
+- [x] Coordinate server bootstrapping with Uthkarsha
+- [x] Reserve rider navigation for Subasinghe (`src/app/(rider)/` route group live with Subasinghe's rider tabs)
 
 **Completion checks**
-- [x] One Expo app routes customers and approved riders to their screens (`mobile/src/app/index.tsx`). Verified manually on Android; rider screens are placeholders.
-- [ ] Backend token verification rejects invalid/expired tokens and disabled accounts; signup cannot set privileged roles. Implemented in `authenticate.ts` and `authorize.ts`; **needs automated tests and Uthkarsha's review** before ticking.
+- [x] One Expo app routes customers and approved riders to their screens (`mobile/src/app/index.tsx`).
+- [x] Backend token verification rejects invalid/expired tokens and disabled accounts; signup cannot set privileged roles (`backend/src/test/sar5-auth-boundaries.api.test.ts`, 137/137 backend tests passed).
 
 #### SAR-3 Profiles, addresses and catalogue browsing · Weeks 9-10 · 25 units · ✅ Done
 
@@ -232,7 +232,7 @@ Prerequisites: SAR-2; DIL-2 catalogue contract
 - [x] Users can maintain only their own profile and saved addresses (`sar3-profile-browsing.api.test.ts`)
 - [x] Outlet/menu search, filters, availability and loading/empty/error states work against the catalogue API (`d0fc5c4`, PR #31)
 
-#### SAR-4 Customer navigation and checkout handoff · Week 11 · 20 units · 🟪 Review
+#### SAR-4 Customer navigation and checkout handoff · Week 11 · 20 units · ✅ Done
 
 Prerequisites: SAR-3; UTH-3; DIL-3
 
@@ -247,20 +247,20 @@ Prerequisites: SAR-3; UTH-3; DIL-3
 - [x] Selected items and address reach Uthkarsha's checkout correctly (`sar4-checkout-handoff.api.test.ts`, `npm --prefix backend test`)
 - [x] Approved riders and customers see the correct screens after login; retry and logout paths verified (`sar4-checkout-handoff.api.test.ts`, Android bundle verified; awaiting partner review by H.K.A. Uthkarsha)
 
-#### SAR-5 Authentication and customer usability verification · Weeks 12-13 · 20 units · ⬜ Backlog
+#### SAR-5 Authentication and customer usability verification · Weeks 12-13 · 20 units · 🟪 Review
 
 Prerequisites: SAR-4; gate I1
 
 **Work steps**
-- [ ] Automated tests and Android checks for auth and profile boundaries
-- [ ] Exercise expired tokens, deactivation, unauthorized role changes, another user's address, failed network calls and recovery
-- [ ] Customer usability walkthrough (with permission); fix owned defects
-- [ ] Cross-review Subasinghe's delivery access tests
-- [ ] Record test commands, actual results and unresolved issues
+- [x] Automated tests and Android checks for auth and profile boundaries (`backend/src/test/sar5-auth-boundaries.api.test.ts`, `npm --prefix backend test` 137/137 passed)
+- [x] Exercise expired tokens, deactivation, unauthorized role changes, another user's address, failed network calls and recovery (`sar5-auth-boundaries.api.test.ts`, `sar4-checkout-handoff.api.test.ts`)
+- [x] Customer usability walkthrough checklist & verification evidence (`docs/customer/SAR-5-verification-and-usability.md`)
+- [x] Cross-review Subasinghe's delivery access tests (`rider-account-rules.api.test.ts`, `rider-account-details.api.test.ts`, `rider-order-summary.unit.test.ts`, `rider-realtime.events.test.ts` — recorded in `docs/customer/SAR-5-verification-and-usability.md` §4)
+- [x] Record test commands, actual results and unresolved issues (`docs/customer/SAR-5-verification-and-usability.md` §2)
 
 **Completion checks**
-- [ ] Invalid tokens, role escalation, cross-user profile access and disabled accounts are rejected
-- [ ] A representative customer completes sign-in, browsing and address selection; findings and fixes recorded
+- [x] Invalid tokens, role escalation, cross-user profile access and disabled accounts are rejected (`sar5-auth-boundaries.api.test.ts`)
+- [ ] A representative customer completes sign-in, browsing and address selection on device; findings and fixes recorded (checklist ready in `docs/customer/SAR-5-verification-and-usability.md` §3; awaiting live device walkthrough & Uthkarsha's review)
 
 #### SAR-6 Mobile release and customer handover · Week 14 · 10 units · ⬜ Backlog
 
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2027-01-02 | T. Saruhasan | SAR-4 merged into `develop`/`main` (`450d1da`). SAR-5 moved to Review on `feature/SAR-5-auth-and-usability-verification`: added `backend/src/test/sar5-auth-boundaries.api.test.ts` (expired/malformed/wrong-secret/wrong-issuer JWTs, signup role escalation, suspended customer blocks, cross-user address isolation, profile role tampering, role route guards, 5-attempt password-reset lockout), added secret-free `.env.example` files (`backend/`, `admin/`, `mobile/`), recorded `SAR-1` identity/OTP decisions, usability checklist, and `SUB-5` cross-review in `docs/customer/SAR-5-verification-and-usability.md`. Verified: `backend` build (0 errors), `npm --prefix backend test` (137/137 passed). |
 | 2027-01-02 | T. Saruhasan | SAR-3 merged into `develop` (PR #31, `2063b89`) and marked Done. SAR-4 moved to Review on `feature/SAR-4-checkout-handoff` (synced with latest `develop` `a184fa8`): wired live MongoDB catalogue adapter into `POST /orders`, connected saved campus address selector and quick-add modal into `cart.tsx`, removed catalogue fixture fallbacks in `home.tsx`/`restaurant/[id].tsx`/`cart.tsx`, added push-token register/remove lifecycle (`push-notifications.ts`), offline `NetworkStatusBanner` + session recovery, cart user-switch cleanup, Expo Android/iOS config (`app.json`), and `sar4-checkout-handoff.api.test.ts`. |
 | 2026-12-30 | R. Kirisshoban | KIR-3 moved to Review on `feature/KIR-3-cod-collection-and-corrections` (branched from latest `develop` after PRs #32/#33 merged): implemented `POST /api/v1/rider/orders/:orderId/collect-payment` and `POST /api/v1/admin/payments/:orderId/corrections` with atomic duplicate/stale guards, `auditLogs` (`payment.collect` & `payment.correction`), order payment sync, and realtime event helpers; added mobile rider COD collection flow (`active.tsx`) and Earnings history tab (`earnings.tsx`) separating delivery-fee earnings from gross COD cash; added `cod-collection-and-corrections.api.test.ts`. Verified: `backend` `npm run build` (0 errors) and `npm test` (114/114 passed). |
 | 2026-12-30 | R. Kirisshoban | KIR-2 moved to Review on `feature/KIR-2-fee-service-payment-model`: implemented `FeesService` + `/api/v1/fees/{zones,calculate}`, `CodPaymentModel` (unique `orderId` & `collectionId`, immutable `amountCollected`), read-only payment summary APIs (`/orders/:orderId/invoice`, `/rider/payments/history`, `/admin/payments`), and credential-free `notification.adapters.ts` (noop + in-memory doubles, `PUSH_PROVIDER` env default). Added `fees.api.test.ts` and `cod-payment-and-adapters.test.ts`. Verified: `tsc --noEmit` (0 errors), `npm test` (98/98 passed). |
