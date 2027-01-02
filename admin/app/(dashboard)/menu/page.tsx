@@ -195,6 +195,7 @@ export default function MenuManagementPage() {
           </Card>
 
           <MenuCategoryManager
+            key={restaurant.id}
             restaurant={restaurant}
             menuItems={restaurantItems}
             onAdd={name => addCategory(restaurant.id, name)}
