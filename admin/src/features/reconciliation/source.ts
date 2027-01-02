@@ -13,23 +13,31 @@ import { SAMPLE_PAYMENTS } from './fixtures';
 /**
  * Where the reconciliation screen reads from and sends corrections to.
  *
- * Kirisshoban's payment API (GET /admin/payments, POST /admin/payments/:orderId/corrections)
- * does not exist yet, so labelled sample data is the default. Set
- * NEXT_PUBLIC_PAYMENTS_SOURCE=api to use the API once it is merged.
+ * Payments come from Kirisshoban's GET /admin/payments. Set NEXT_PUBLIC_PAYMENTS_SOURCE=fixture
+ * to show labelled sample data instead.
  */
+
+/**
+ * Set to true once POST /admin/payments/:orderId/corrections (Kirisshoban, KIR-3) is in `develop`.
+ */
+const CORRECTIONS_ENDPOINT_LIVE = false;
+
 export interface PaymentsSource {
   isSample: boolean;
+  canCorrect: boolean;
   list(token: string | null, query: AdminPaymentsQuery): Promise<AdminPaymentRowDto[]>;
   correct(token: string | null, orderId: string, input: CreatePaymentCorrectionInput): Promise<void>;
 }
 
 const apiSource: PaymentsSource = {
   isSample: false,
-  list(token, query) {
+  canCorrect: CORRECTIONS_ENDPOINT_LIVE,
+  async list(token, query) {
     const params = new URLSearchParams({ from: query.from, to: query.to });
     if (query.riderId) params.set('riderId', query.riderId);
     if (query.state) params.set('state', query.state);
-    return adminApiClient<AdminPaymentRowDto[]>(`/admin/payments?${params}`, token);
+    const { items } = await adminApiClient<{ items: AdminPaymentRowDto[] }>(`/admin/payments?${params}`, token);
+    return items;
   },
   async correct(token, orderId, input) {
     await adminApiClient<unknown>(`/admin/payments/${encodeURIComponent(orderId)}/corrections`, token, {
@@ -44,6 +52,7 @@ let sampleRows = SAMPLE_PAYMENTS;
 
 const sampleSource: PaymentsSource = {
   isSample: true,
+  canCorrect: true,
   async list(_token, query) {
     const { start, end } = localRangeUtc(query.from, query.to);
     return sampleRows.filter(r => {
@@ -77,4 +86,4 @@ const sampleSource: PaymentsSource = {
   },
 };
 
-export const paymentsSource: PaymentsSource = process.env.NEXT_PUBLIC_PAYMENTS_SOURCE === 'api' ? apiSource : sampleSource;
+export const paymentsSource: PaymentsSource = process.env.NEXT_PUBLIC_PAYMENTS_SOURCE === 'fixture' ? sampleSource : apiSource;

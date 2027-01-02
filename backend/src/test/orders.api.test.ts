@@ -19,6 +19,7 @@ import { AuditLogModel } from '../models/audit-log.model';
 import { OrderModel } from '../models/order.model';
 import { IUser, UserModel } from '../models/user.model';
 import { setRealtimeServer } from '../realtime/realtime.events';
+import { assertIsolatedTestDatabase } from './test-database';
 
 const ORDER_INPUT = {
   items: [{ menuItemId: '65f1a2b3c4d5e6f7a8b9c0d2', quantity: 2 }],
@@ -30,20 +31,6 @@ let baseUrl: string;
 let customer: IUser;
 let token: string;
 let customerSequence = 0;
-
-function assertIsolatedTestDatabase(uri: string): void {
-  let databaseName = '';
-  try {
-    databaseName = decodeURIComponent(new URL(uri).pathname.slice(1).split('/')[0] ?? '');
-  } catch {
-    throw new Error('Refusing to run destructive API tests with an invalid MongoDB test URI.');
-  }
-  if (!/^unideliver_test_[a-zA-Z0-9_-]+$/.test(databaseName)) {
-    throw new Error(
-      'Refusing to run destructive API tests unless the database name starts with unideliver_test_.',
-    );
-  }
-}
 
 assertIsolatedTestDatabase(env.MONGODB_URI);
 

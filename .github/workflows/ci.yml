@@ -40,9 +40,14 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
+      # The backend loads @unideliver/shared from packages/shared/dist, which is not in Git.
+      - name: Build shared package
+        working-directory: ./backend
+        run: npx tsc -p ../packages/shared/tsconfig.json
+
       - name: Run TypeScript type check
         working-directory: ./backend
-        run: npx tsc --noEmit
+        run: npx tsc -p ../packages/shared/tsconfig.json && npx tsc --noEmit
 
       - name: Run unit tests
         working-directory: ./backend

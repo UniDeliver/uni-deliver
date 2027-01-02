@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import type { RiderAvailableOrderDto } from '@unideliver/shared';
 import { riderApi } from '@/api/rider.api';
 import { RiderAvailableOrderCard, RiderDataState, RiderScreenHeading } from '@/features/rider/RiderPresentation';
+import { useRiderRealtimeRefresh } from '@/features/rider/RiderRealtimeProvider';
+import { createRiderRefreshCoordinator } from '@/features/rider/rider-realtime.events';
 import { Brand, Font, Radius } from '@/theme/brand';
 
 export default function RiderAvailableScreen() {
@@ -13,25 +16,44 @@ export default function RiderAvailableScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const isFocused = useRef(false);
+
+  const refreshCoordinator = useMemo(() => createRiderRefreshCoordinator({
+    load: riderApi.listAvailable,
+    onData: page => {
+      setOrders(page.items);
+      setError(null);
+    },
+    onError: err => {
+      setError(err instanceof Error ? err.message : 'Could not load available requests.');
+    },
+  }), []);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
-    try {
-      const page = await riderApi.listAvailable();
-      setOrders(page.items);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load available requests.');
-    } finally {
+    await refreshCoordinator.request();
+    if (isFocused.current) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [refreshCoordinator]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      isFocused.current = true;
+      void load();
+      return () => {
+        isFocused.current = false;
+        refreshCoordinator.cancel();
+      };
+    }, [load, refreshCoordinator]),
+  );
+
+  useRiderRealtimeRefresh(() => {
+    if (isFocused.current) void load(true);
+  });
 
   const acceptOrder = async (order: RiderAvailableOrderDto) => {
     setBusyId(order.id);

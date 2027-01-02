@@ -108,7 +108,7 @@ export const createMenuItemSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(500).optional(),
   category: categoryNameSchema,
-  price: z.number().int().nonnegative(),
+  price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   imageUrl: cloudinaryImageUrlSchema('menu-items').optional(),
   imagePublicId: cloudinaryPublicIdSchema('menu-items').optional(),
   isAvailable: z.boolean().default(true),
@@ -120,11 +120,11 @@ export const createMenuItemSchema = z.object({
   }
 );
 
-export const updateMenuItemSchema = z.object({
+export const updateMenuItemSchema = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),
   description: z.string().trim().max(500).optional(),
   category: categoryNameSchema.optional(),
-  price: z.number().int().nonnegative().optional(),
+  price: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   imageUrl: cloudinaryImageUrlSchema('menu-items').nullable().optional(),
   imagePublicId: cloudinaryPublicIdSchema('menu-items').optional(),
   isAvailable: z.boolean().optional(),

@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc -p ../packages/shared/tsconfig.json && tsc",
     "start": "node dist/server.js",
   "db:check": "tsx src/scripts/check-db.ts",
     "seed:admin": "tsx src/scripts/seed-admin.ts",
@@ -16,6 +16,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@unideliver/shared": "file:../packages/shared",
     "cloudinary": "^2.12.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.7",
@@ -34,5 +35,10 @@
     "@types/node": "^26.6.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "glob": ">=13.0.8",
+    "minimatch": ">=11.0.8",
+    "gcp-metadata": "^9.3.0"
   }
 }

@@ -76,7 +76,7 @@ All durations are taken from `statusHistory` timestamps of orders delivered in r
 | **Delivery time** | `deliveredAt − placedAt`, median and 90th percentile. |
 | **On-time rate** | % of delivered orders with delivery time ≤ target. Target proposed: **45 minutes** (decision needed, §6). |
 | **Orders per rider** | Delivered count grouped by `riderId`, with each rider's median delivery time. |
-| **Reassignments** | Count of `accepted → pending` (admin unassign) transitions in range. |
+| **Reassignments** | Count of times an admin gave an order to another rider in range: `order.reassign` entries in `auditLogs`, by their `at` time. The first assignment is not counted. |
 
 Medians are used instead of averages so one very late order does not hide normal performance.
 
