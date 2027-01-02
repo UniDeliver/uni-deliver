@@ -19,6 +19,7 @@ import {
 import { IUser } from '../../models/user.model';
 import { IOrder, OrderModel } from '../../models/order.model';
 import { AppError } from '../../utils/errors';
+import { findEligibleRider } from './assignment.service';
 import { orderAdapters } from './order.adapters';
 
 function requestFingerprint(input: CreateOrderInput): string {
@@ -339,6 +340,8 @@ export class OrdersService {
   }
 
   static async listAvailableForRider(rider: IUser): Promise<RiderAvailableOrderDto[]> {
+    await findEligibleRider(String(rider._id));
+
     const orders = await OrderModel.find({
       status: OrderStatus.PENDING,
       riderId: null,
