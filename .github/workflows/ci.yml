@@ -42,7 +42,7 @@ jobs:
 
       - name: Run TypeScript type check
         working-directory: ./backend
-        run: npx tsc --noEmit
+        run: npx tsc -p ../packages/shared/tsconfig.json && npx tsc --noEmit
 
       - name: Run unit tests
         working-directory: ./backend
