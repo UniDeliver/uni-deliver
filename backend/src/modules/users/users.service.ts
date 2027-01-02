@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { UserModel, IUser } from '../../models/user.model';
 import {
   ACTIVE_DELIVERY_STATUSES,
+  AdminRiderDetailsDto,
   AccountStatus,
   AdminRiderDto,
   AdminRiderListQuery,
@@ -213,12 +214,62 @@ export class UsersService {
   }
 
   /**
+   * Admin: Get one rider account without exposing authentication or notification secrets.
+   */
+  static async getRiderDetails(riderId: string): Promise<AdminRiderDetailsDto> {
+    const rider = await UserModel.findOne({
+      _id: riderId,
+      role: Role.RIDER,
+    })
+      .select('_id status name phone email rider createdAt updatedAt')
+      .lean();
+
+    if (!rider) {
+      throw AppError.notFound('Rider not found');
+    }
+
+    return {
+      id: String(rider._id),
+      role: Role.RIDER,
+      status: rider.status,
+      name: rider.name,
+      phone: rider.phone,
+      email: rider.email ?? null,
+      rider: rider.rider
+        ? {
+            vehicleNo: rider.rider.vehicleNo,
+            isAvailable: rider.rider.isAvailable,
+          }
+        : null,
+      createdAt: rider.createdAt.toISOString(),
+      updatedAt: rider.updatedAt.toISOString(),
+    };
+  }
+
+  /**
    * Admin: Activate or suspend user
    */
   static async updateUserStatus(userId: string, input: UpdateUserStatusInput): Promise<UserDto> {
     const user = await UserModel.findById(userId);
     if (!user) {
       throw AppError.notFound('User not found');
+    }
+
+    if (
+      user.role === Role.RIDER
+      && user.status !== AccountStatus.SUSPENDED
+      && input.status === AccountStatus.SUSPENDED
+    ) {
+      const activeDelivery = await OrderModel.exists({
+        riderId: user._id,
+        status: { $in: ACTIVE_DELIVERY_STATUSES },
+      });
+      if (activeDelivery) {
+        throw AppError.conflict(
+          'RIDER_HAS_ACTIVE_DELIVERIES',
+          'The rider must complete all active deliveries before they can be deactivated.',
+        );
+      }
     }
 
     user.status = input.status;

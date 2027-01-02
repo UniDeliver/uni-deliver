@@ -1,6 +1,6 @@
 import { AdminPaymentRowDto, PaymentCorrectionDto, netCollectedCents, reconciliationState } from '@unideliver/shared';
 
-/** SAMPLE DATA ONLY, based on wireframe §4. Used until Kirisshoban's payment API exists (KIR-3). */
+/** SAMPLE DATA ONLY, based on wireframe §4. Shown only with NEXT_PUBLIC_PAYMENTS_SOURCE=fixture. */
 
 export const SAMPLE_FROM = '2026-12-06';
 export const SAMPLE_TO = '2026-12-07';
