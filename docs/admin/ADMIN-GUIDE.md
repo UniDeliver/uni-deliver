@@ -2,7 +2,7 @@
 
 How to use the Uni Deliver admin website day to day.
 
-**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 29 December 2026
+**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 30 December 2026
 
 All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Customers pay cash on delivery (COD).
 
@@ -11,7 +11,7 @@ All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Cust
 | Part | Today | Waiting for |
 | --- | --- | --- |
 | Sign-in | The password is **not checked**. Works in development only. | DIL-2 |
-| Order buttons (assign, reassign, prepare, advance, cancel) | Shown but switched off | Assignment: SUB. Status changes: UTH |
+| Order buttons **Mark preparing**, **Advance status** and **Cancel order** | Shown but switched off | Status changes: UTH |
 | Reconciliation | Shows **sample data**. Corrections are not saved. | Payment service: KIR |
 | Restaurants, Settings & Fees | The menu links open a "not found" page | DIL |
 
@@ -76,7 +76,7 @@ Delivery and payment have **separate** labels: an order can be on its way and st
 
 ### Actions
 
-> These buttons are switched off until their backends are ready. The order page says which ones are not available.
+> **Assign rider** and **Reassign rider** work. The others are switched off until their backend is ready. The order page says which ones are not available.
 
 | Button | When you see it | What it does |
 | --- | --- | --- |
@@ -87,6 +87,8 @@ Delivery and payment have **separate** labels: an order can be on its way and st
 | Cancel order | Pending, accepted or preparing | Cancels the order. Needs a reason. |
 
 If you see **"This order changed. The latest state has been loaded."**, someone else changed the order first. Nothing you did was saved. Check the order and try again if it is still needed.
+
+If you see **"That rider is no longer available. Choose another rider."**, the rider went offline while you were choosing. The order has not changed.
 
 An admin cannot mark an order as delivered. That happens when the rider completes the delivery.
 

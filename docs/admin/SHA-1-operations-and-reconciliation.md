@@ -81,7 +81,9 @@ A `409` shows "This order changed. Refresh to see the latest state." and reloads
   has no `expectedStatus`. One shape must be agreed before the status buttons are turned on.
 - **Turning buttons on:** `ORDER_ENDPOINTS_LIVE` in `admin/src/features/orders/actions.ts` has one switch for
   `assignment` (Assign, Reassign) and one for `status` (Mark preparing, Advance, Cancel). Set each to `true` once its
-  endpoint is in `develop`.
+  endpoint is in `develop`. `assignment` is on since 30 December 2026; `status` is still off.
+- A `409` with code `RIDER_NOT_ELIGIBLE` means the chosen rider went offline or was suspended. The order is unchanged, so
+  the dialog stays open, reloads the riders and asks for another choice.
 - Cancel and override need a confirmation dialog that names the order number.
 - The rider picker lists only **active** riders who are online, with their current number of active deliveries.
   Data comes from Subasinghe's `GET /admin/riders?available=true`.
