@@ -74,6 +74,13 @@ adminUsersRoutes.get(
 );
 
 adminUsersRoutes.get(
+  '/riders/:id',
+  authenticate,
+  authorize(Role.ADMIN),
+  UsersController.getRiderDetails
+);
+
+adminUsersRoutes.get(
   '/users',
   authenticate,
   authorize(Role.ADMIN),
