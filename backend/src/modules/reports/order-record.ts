@@ -5,8 +5,8 @@ import { OrderStatus, ReportOrderRecord } from '@unideliver/shared';
  * report metrics use.
  *
  * The order model keeps no `deliveredAt` field: the delivery time is the latest `delivered`
- * entry in `statusHistory`. `payment.correctionsNet` and `riderEarningPercentOfFee` do not exist
- * yet (KIR-1/KIR-3); they are read when present so reports pick them up without a change here.
+ * entry in `statusHistory`. `payment.amountCollected` is already net of admin corrections (KIR-3).
+ * `riderEarningPercentOfFee` is not on the order: the reports service adds it from the COD payment.
  */
 type LeanOrder = Record<string, any>;
 

@@ -13,25 +13,17 @@ import { SAMPLE_PAYMENTS } from './fixtures';
 /**
  * Where the reconciliation screen reads from and sends corrections to.
  *
- * Payments come from Kirisshoban's GET /admin/payments. Set NEXT_PUBLIC_PAYMENTS_SOURCE=fixture
- * to show labelled sample data instead.
+ * Both use Kirisshoban's payment service (KIR-3). Set NEXT_PUBLIC_PAYMENTS_SOURCE=fixture to show
+ * labelled sample data instead.
  */
-
-/**
- * Set to true once POST /admin/payments/:orderId/corrections (Kirisshoban, KIR-3) is in `develop`.
- */
-const CORRECTIONS_ENDPOINT_LIVE = false;
-
 export interface PaymentsSource {
   isSample: boolean;
-  canCorrect: boolean;
   list(token: string | null, query: AdminPaymentsQuery): Promise<AdminPaymentRowDto[]>;
   correct(token: string | null, orderId: string, input: CreatePaymentCorrectionInput): Promise<void>;
 }
 
 const apiSource: PaymentsSource = {
   isSample: false,
-  canCorrect: CORRECTIONS_ENDPOINT_LIVE,
   async list(token, query) {
     const params = new URLSearchParams({ from: query.from, to: query.to });
     if (query.riderId) params.set('riderId', query.riderId);
@@ -52,7 +44,6 @@ let sampleRows = SAMPLE_PAYMENTS;
 
 const sampleSource: PaymentsSource = {
   isSample: true,
-  canCorrect: true,
   async list(_token, query) {
     const { start, end } = localRangeUtc(query.from, query.to);
     return sampleRows.filter(r => {

@@ -10,6 +10,7 @@ export interface AdminOrderRefreshTargets {
   reloadOrder?: () => void;
   reloadRiders?: () => void;
   reloadSummary?: () => void;
+  reloadPayments?: () => void;
 }
 
 export function refreshAdminOrderQueries(
@@ -22,6 +23,7 @@ export function refreshAdminOrderQueries(
     targets.reloadOrder?.();
     targets.reloadRiders?.();
     targets.reloadSummary?.();
+    targets.reloadPayments?.();
     return;
   }
 
@@ -30,6 +32,7 @@ export function refreshAdminOrderQueries(
   targets.reloadOrders?.();
   targets.reloadRiders?.();
   targets.reloadSummary?.();
+  targets.reloadPayments?.();
   if (targets.orderId === message.orderId) targets.reloadOrder?.();
 }
 

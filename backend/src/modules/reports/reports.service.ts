@@ -8,6 +8,7 @@ import {
   localRangeUtc,
 } from '@unideliver/shared';
 import { AuditLogModel } from '../../models/audit-log.model';
+import { CodPaymentModel } from '../../models/cod-payment.model';
 import { OrderModel } from '../../models/order.model';
 import { UserModel } from '../../models/user.model';
 import { toReportRecord } from './order-record';
@@ -36,7 +37,6 @@ const PROJECTION = {
   payment: 1,
   cancellation: 1,
   statusHistory: 1,
-  riderEarningPercentOfFee: 1,
 } as const;
 
 type RawOrder = Record<string, any>;
@@ -46,6 +46,14 @@ async function riderNamesFor(orders: RawOrder[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const riders = await UserModel.find({ _id: { $in: ids } }).select('name').lean();
   return new Map(riders.map(r => [String(r._id), r.name]));
+}
+
+/** The rider's share of the fee is fixed when the cash is recorded (KIR-3), so old reports do not change with the setting. */
+async function riderPercentsFor(orders: RawOrder[]): Promise<Map<string, number>> {
+  const payments = await CodPaymentModel.find({ orderId: { $in: orders.map(o => o._id) } })
+    .select('orderId riderEarningPercentOfFeeSnapshot')
+    .lean();
+  return new Map(payments.map(p => [String(p.orderId), p.riderEarningPercentOfFeeSnapshot]));
 }
 
 export class ReportsService {
@@ -74,8 +82,10 @@ export class ReportsService {
       AuditLogModel.find({ entity: 'order', action: 'order.reassign', at: window }).select('at').lean(),
     ]);
 
-    const names = await riderNamesFor([...inRange, ...active]);
-    const records = inRange.map(o => toReportRecord(o, names));
+    const [names, riderPercents] = await Promise.all([riderNamesFor([...inRange, ...active]), riderPercentsFor(inRange)]);
+    const records = inRange.map(o =>
+      toReportRecord({ ...o, riderEarningPercentOfFee: riderPercents.get(String(o._id)) }, names),
+    );
     const options = { reassignedAt: reassigned.map(a => a.at) };
 
     return {
