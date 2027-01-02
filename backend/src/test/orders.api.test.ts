@@ -554,6 +554,45 @@ test('rider available and reject APIs preserve privacy and rejection persistence
   const otherAvailable = await request(availableEndpoint, {}, tokenFor(otherRider));
   const otherAvailableBody = await otherAvailable.json() as { data: { items: unknown[] } };
   assert.strictEqual(otherAvailableBody.data.items.length, 1);
+
+  const unavailableRider = await createRider(AccountStatus.ACTIVE, false);
+  const unavailableList = await request(availableEndpoint, {}, tokenFor(unavailableRider));
+  const unavailableListBody = await unavailableList.json() as { error: { code: string } };
+  assert.strictEqual(unavailableList.status, 409);
+  assert.strictEqual(unavailableListBody.error.code, 'RIDER_NOT_ELIGIBLE');
+
+  const unavailableAccept = await request(
+    `${apiBaseUrl}/rider/orders/${order.id}/accept`,
+    { method: 'POST', body: '{}' },
+    tokenFor(unavailableRider),
+  );
+  const unavailableAcceptBody = await unavailableAccept.json() as { error: { code: string } };
+  assert.strictEqual(unavailableAccept.status, 409);
+  assert.strictEqual(unavailableAcceptBody.error.code, 'RIDER_NOT_ELIGIBLE');
+  const unchangedOrder = await OrderModel.findById(order._id).select('status riderId');
+  assert.strictEqual(unchangedOrder?.status, OrderStatus.PENDING);
+  assert.strictEqual(unchangedOrder?.riderId, null);
+
+  const suspendedRider = await createRider(AccountStatus.SUSPENDED);
+  assert.strictEqual(
+    (await request(availableEndpoint, {}, tokenFor(suspendedRider))).status,
+    403,
+  );
+  assert.strictEqual(
+    (await request(`${apiBaseUrl}/rider/orders/${order.id}/accept`, {
+      method: 'POST',
+      body: '{}',
+    }, tokenFor(suspendedRider))).status,
+    403,
+  );
+
+  assert.strictEqual(
+    (await request(`${apiBaseUrl}/rider/orders/${order.id}/accept`, {
+      method: 'POST',
+      body: '{}',
+    })).status,
+    403,
+  );
 });
 
 test('rider active APIs expose only the assigned rider and a safe delivery projection', async () => {
