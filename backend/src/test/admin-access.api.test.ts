@@ -76,6 +76,7 @@ test('every admin route refuses visitors, customers, riders and suspended admins
     ['PATCH', `/admin/feedback/${ticket}`, { status: 'in_review' }],
     ['POST', `/admin/feedback/${ticket}/responses`, { message: 'Hello', visibleToCustomer: true }],
     ['GET', '/admin/payments?from=2026-12-07&to=2026-12-07'],
+    ['POST', `/admin/payments/${order._id}/corrections`, { type: 'reverse', reason: 'Not allowed here', expectedNetCollected: 0 }],
     ['GET', '/admin/riders'],
     ['POST', '/admin/riders', { name: 'New Rider', phone: '+94771112223' }],
     ['GET', '/admin/users'],

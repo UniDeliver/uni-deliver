@@ -7,6 +7,7 @@ import {
   PageMeta,
   localRangeUtc,
 } from '@unideliver/shared';
+import { CodPaymentModel } from '../../models/cod-payment.model';
 import { FeedbackModel } from '../../models/feedback.model';
 import { OrderModel } from '../../models/order.model';
 import { UserModel } from '../../models/user.model';
@@ -93,13 +94,14 @@ export class AdminOrdersService {
     if (!mongoose.isValidObjectId(id)) throw orderNotFound();
     const order = await OrderModel.findById(id).lean<LeanOrder>();
     if (!order) throw orderNotFound();
-    const [people, tickets] = await Promise.all([
+    const [people, tickets, codPayment] = await Promise.all([
       peopleFor([order]),
       FeedbackModel.find({ orderId: order._id })
         .select('ticketNo')
         .sort({ createdAt: 1 })
         .lean<{ ticketNo: string }[]>(),
+      CodPaymentModel.findOne({ orderId: order._id }).select('amountCollected corrections').lean<LeanOrder>(),
     ]);
-    return toAdminOrderDetail(order, people, tickets.map(t => t.ticketNo));
+    return toAdminOrderDetail(order, people, tickets.map(t => t.ticketNo), codPayment);
   }
 }

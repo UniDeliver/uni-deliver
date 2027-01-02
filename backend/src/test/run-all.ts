@@ -27,6 +27,7 @@ const testFiles = [
   'src/test/cod-collection-and-corrections.api.test.ts',
   'src/test/admin-orders.api.test.ts',
   'src/test/admin-access.api.test.ts',
+  'src/test/operations-journey.api.test.ts',
   'src/test/reports.api.test.ts',
   'src/test/feedback.api.test.ts',
   'src/test/sar3-profile-browsing.api.test.ts',
