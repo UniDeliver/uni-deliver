@@ -2,15 +2,23 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, EmptyState, PageHeader } from '../../../../../src/components/ui';
+import { Card, EmptyState, ErrorState, PageHeader, SkeletonRows } from '../../../../../src/components/ui';
 import { RestaurantForm } from '../../../../../src/features/restaurants/components/RestaurantForm';
 import { useRestaurantStore } from '../../../../../src/features/restaurants/restaurant-store';
 
 export default function EditRestaurantPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { restaurants, updateRestaurant } = useRestaurantStore();
+  const { restaurants, loading, error, reload, updateRestaurant } = useRestaurantStore();
   const restaurant = restaurants.find(item => item.id === id);
+
+  if (loading && !restaurant) {
+    return <Card><SkeletonRows rows={5} /></Card>;
+  }
+
+  if (error && !restaurant) {
+    return <Card><ErrorState error={error} onRetry={() => void reload()} what="restaurants" /></Card>;
+  }
 
   if (!restaurant) {
     return (
@@ -25,7 +33,8 @@ export default function EditRestaurantPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`Edit ${restaurant.name}`} subtitle="Changes apply only to this local demo session." />
+      {error && <ErrorState error={error} onRetry={() => void reload()} what="restaurants" />}
+      <PageHeader title={`Edit ${restaurant.name}`} subtitle="Update restaurant details and ordering settings." />
       <RestaurantForm
         key={restaurant.id}
         initialValue={{
@@ -40,8 +49,10 @@ export default function EditRestaurantPage() {
           sortOrder: restaurant.sortOrder,
         }}
         submitLabel="Save Changes"
-        onSubmit={fields => {
-          if (updateRestaurant(restaurant.id, fields)) router.push(`/restaurants/${restaurant.id}`);
+        onSubmit={async (fields, clearImage) => {
+          if (await updateRestaurant(restaurant.id, fields, clearImage)) {
+            router.push(`/restaurants/${restaurant.id}`);
+          }
         }}
       />
     </div>

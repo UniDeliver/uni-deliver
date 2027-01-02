@@ -6,6 +6,7 @@ export interface Restaurant {
   area: string;
   categories: string[];
   imageUrl?: string;
+  imagePublicId?: string;
   isActive: boolean;
   isOpen: boolean;
   sortOrder: number;

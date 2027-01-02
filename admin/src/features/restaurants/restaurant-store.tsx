@@ -1,7 +1,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { MOCK_RESTAURANTS } from './data/mock-restaurants';
+import type { UpdateRestaurantInput } from '@unideliver/shared';
+import { useAdminAuth } from '../../context/AdminAuthContext';
+import { restaurantsApi } from './api';
 import type { Restaurant, RestaurantFields } from './types';
 
 interface ToastMessage {
@@ -12,74 +14,185 @@ interface ToastMessage {
 
 interface RestaurantStoreValue {
   restaurants: Restaurant[];
-  createRestaurant: (fields: RestaurantFields) => Restaurant;
-  updateRestaurant: (id: string, fields: RestaurantFields) => boolean;
-  setRestaurantActive: (id: string, isActive: boolean) => void;
-  setRestaurantOpen: (id: string, isOpen: boolean) => void;
-  notify: (text: string, tone?: ToastMessage['tone']) => void;
+  loading: boolean;
+  error: Error | null;
+  reload: () => Promise<void>;
+  createRestaurant: (fields: RestaurantFields) => Promise<Restaurant>;
+  updateRestaurant: (id: string, fields: RestaurantFields, clearImage?: boolean) => Promise<boolean>;
+  setRestaurantActive: (id: string, isActive: boolean) => Promise<void>;
+  setRestaurantOpen: (id: string, isOpen: boolean) => Promise<void>;
 }
 
 const RestaurantStore = createContext<RestaurantStoreValue | null>(null);
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Restaurant request failed.';
+}
+
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(errorMessage(error));
+}
+
 export function RestaurantProvider({ children }: { children: React.ReactNode }) {
-  const [restaurants, setRestaurants] = useState(MOCK_RESTAURANTS);
+  const { token } = useAdminAuth();
+  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const notify = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     setToast({ id: Date.now(), text, tone });
   }, []);
 
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRestaurants(await restaurantsApi.list(token));
+    } catch (requestError: unknown) {
+      setError(toError(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    restaurantsApi.list(token)
+      .then(result => {
+        if (active) {
+          setRestaurants(result);
+          setError(null);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(toError(requestError));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(current => current?.id === toast.id ? null : current), 3200);
+    const timer = window.setTimeout(
+      () => setToast(current => current?.id === toast.id ? null : current),
+      3200,
+    );
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const createRestaurant = useCallback((fields: RestaurantFields) => {
-    const restaurant: Restaurant = {
-      ...fields,
-      id: `restaurant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    };
-    setRestaurants(current => [restaurant, ...current]);
-    notify(`${restaurant.name} was added to this demo session.`);
+  const replaceRestaurant = useCallback((restaurant: Restaurant) => {
+    setRestaurants(current => current.some(item => item.id === restaurant.id)
+      ? current.map(item => item.id === restaurant.id ? restaurant : item)
+      : [restaurant, ...current]);
+  }, []);
+
+  const createRestaurant = useCallback(async (fields: RestaurantFields) => {
+    const restaurant = await restaurantsApi.create(token, fields);
+    replaceRestaurant(restaurant);
+    notify(`${restaurant.name} was added.`);
+    await reload();
     return restaurant;
-  }, [notify]);
+  }, [notify, reload, replaceRestaurant, token]);
 
-  const updateRestaurant = useCallback((id: string, fields: RestaurantFields) => {
-    const updated = restaurants.some(restaurant => restaurant.id === id);
-    if (updated) {
-      setRestaurants(current => current.map(restaurant => (
-        restaurant.id === id ? { ...restaurant, ...fields } : restaurant
-      )));
-    }
-    if (updated) notify('Restaurant changes were saved in this demo session.');
-    else notify('That restaurant is no longer available.', 'error');
-    return updated;
-  }, [notify, restaurants]);
+  const updateRestaurant = useCallback(async (
+    id: string,
+    fields: RestaurantFields,
+    clearImage = false,
+  ) => {
+    const current = restaurants.find(item => item.id === id);
+    if (!current) throw new Error('That restaurant is no longer available. Refresh and try again.');
 
-  const setRestaurantActive = useCallback((id: string, isActive: boolean) => {
-    const restaurant = restaurants.find(item => item.id === id);
-    if (!restaurant) {
-      notify('That restaurant is no longer available.', 'error');
-      return;
-    }
-    setRestaurants(current => current.map(item => item.id === id ? { ...item, isActive } : item));
-    notify(isActive ? `${restaurant.name} is active again.` : `${restaurant.name} was deactivated.`);
-  }, [notify, restaurants]);
+    try {
+      const isDeactivating = current.isActive && !fields.isActive;
+      const input: UpdateRestaurantInput = {
+        name: fields.name,
+        phone: fields.phone,
+        address: fields.address,
+        area: fields.area,
+        sortOrder: fields.sortOrder,
+        ...(!isDeactivating && { isActive: fields.isActive }),
+        ...(clearImage
+          ? { imageUrl: null }
+          : fields.imageUrl !== current.imageUrl || fields.imagePublicId !== current.imagePublicId
+            ? {
+                imageUrl: fields.imageUrl,
+                ...(fields.imagePublicId ? { imagePublicId: fields.imagePublicId } : {}),
+              }
+            : {}),
+      };
 
-  const setRestaurantOpen = useCallback((id: string, isOpen: boolean) => {
-    const restaurant = restaurants.find(item => item.id === id);
-    if (!restaurant) {
-      notify('That restaurant is no longer available.', 'error');
-      return;
+      let updated = await restaurantsApi.update(token, id, input);
+      if (isDeactivating) updated = await restaurantsApi.deactivate(token, id);
+
+      const categories = await restaurantsApi.getCategories(token, id);
+      for (const category of fields.categories) {
+        if (!categories.includes(category)) await restaurantsApi.addCategory(token, id, category);
+      }
+      for (const category of categories) {
+        if (!fields.categories.includes(category)) await restaurantsApi.deleteCategory(token, id, category);
+      }
+
+      if (fields.isActive && fields.isOpen !== updated.isOpen) {
+        updated = await restaurantsApi.setAvailability(token, id, fields.isOpen);
+      } else if (!fields.isActive) {
+        updated = { ...updated, isOpen: false };
+      }
+
+      updated = { ...updated, categories: [...fields.categories] };
+      replaceRestaurant(updated);
+      notify(`${updated.name} changes were saved.`);
+      await reload();
+      return true;
+    } catch (requestError: unknown) {
+      await reload();
+      throw requestError;
     }
-    setRestaurants(current => current.map(item => item.id === id ? { ...item, isOpen } : item));
-    notify(`${restaurant.name} is now ${isOpen ? 'open' : 'closed'} for ordering.`);
-  }, [notify, restaurants]);
+  }, [notify, reload, replaceRestaurant, restaurants, token]);
+
+  const setRestaurantActive = useCallback(async (id: string, isActive: boolean) => {
+    try {
+      const restaurant = isActive
+        ? await restaurantsApi.update(token, id, { isActive: true })
+        : await restaurantsApi.deactivate(token, id);
+      replaceRestaurant(restaurant);
+      notify(isActive ? `${restaurant.name} is active again.` : `${restaurant.name} was deactivated.`);
+      await reload();
+    } catch (requestError: unknown) {
+      notify(errorMessage(requestError), 'error');
+      await reload();
+    }
+  }, [notify, reload, replaceRestaurant, token]);
+
+  const setRestaurantOpen = useCallback(async (id: string, isOpen: boolean) => {
+    try {
+      const restaurant = await restaurantsApi.setAvailability(token, id, isOpen);
+      replaceRestaurant(restaurant);
+      notify(`${restaurant.name} is now ${restaurant.isOpen ? 'open' : 'closed'} for ordering.`);
+      await reload();
+    } catch (requestError: unknown) {
+      notify(errorMessage(requestError), 'error');
+      await reload();
+    }
+  }, [notify, reload, replaceRestaurant, token]);
 
   return (
     <RestaurantStore.Provider
-      value={{ restaurants, createRestaurant, updateRestaurant, setRestaurantActive, setRestaurantOpen, notify }}
+      value={{
+        restaurants,
+        loading,
+        error,
+        reload,
+        createRestaurant,
+        updateRestaurant,
+        setRestaurantActive,
+        setRestaurantOpen,
+      }}
     >
       {children}
       {toast && (
