@@ -49,6 +49,14 @@ export function OrderActionDialog({
       });
       onDone();
     } catch (err) {
+      // Also a 409, but the order is unchanged: only the choice of rider is out of date.
+      if (err instanceof AdminApiError && err.code === 'RIDER_NOT_ELIGIBLE') {
+        setError('That rider is no longer available. Choose another rider.');
+        setRiderId('');
+        riders.reload();
+        setBusy(false);
+        return;
+      }
       if (err instanceof AdminApiError && err.status === 409) {
         onConflict();
         return;

@@ -1,5 +1,13 @@
 import type { Server as SocketServer } from 'socket.io';
-import { OrderStatus } from '@unideliver/shared';
+import {
+  ADMINS_ROOM,
+  OrderStatus,
+  PaymentCollectedEventDto,
+  PaymentCorrectedEventDto,
+  RIDERS_ROOM,
+  SOCKET_EVENTS,
+  userRoom,
+} from '@unideliver/shared';
 
 let realtimeServer: SocketServer | null = null;
 
@@ -24,18 +32,43 @@ export function emitOrderUpdated(
 ): void {
   if (!realtimeServer) return;
 
-  realtimeServer.to('admins').emit('order:updated', payload);
-  realtimeServer.to('riders').emit('order:updated', payload);
+  realtimeServer.to(ADMINS_ROOM).emit(SOCKET_EVENTS.ORDER_UPDATED, payload);
+  realtimeServer.to(RIDERS_ROOM).emit(SOCKET_EVENTS.ORDER_UPDATED, payload);
   for (const riderId of riderIds) {
-    if (riderId) realtimeServer.to(`user:${riderId}`).emit('order:updated', payload);
+    if (riderId) realtimeServer.to(userRoom(riderId)).emit(SOCKET_EVENTS.ORDER_UPDATED, payload);
   }
   if (customerId) {
-    realtimeServer.to(`user:${customerId}`).emit('order:updated', payload);
+    realtimeServer.to(userRoom(customerId)).emit(SOCKET_EVENTS.ORDER_UPDATED, payload);
   }
 }
 
 export function emitOrderTaken(payload: OrderTakenRealtimePayload): void {
   if (!realtimeServer) return;
-  realtimeServer.to('riders').emit('order:taken', payload);
-  realtimeServer.to('admins').emit('order:taken', payload);
+  realtimeServer.to(RIDERS_ROOM).emit(SOCKET_EVENTS.ORDER_TAKEN, payload);
+  realtimeServer.to(ADMINS_ROOM).emit(SOCKET_EVENTS.ORDER_TAKEN, payload);
+}
+
+export function emitPaymentCollected(
+  payload: PaymentCollectedEventDto,
+  recipients: { riderId?: string | null; customerId?: string | null },
+): void {
+  if (!realtimeServer) return;
+  realtimeServer.to(ADMINS_ROOM).emit(SOCKET_EVENTS.PAYMENT_COLLECTED, payload);
+  if (recipients.riderId) {
+    realtimeServer.to(userRoom(recipients.riderId)).emit(SOCKET_EVENTS.PAYMENT_COLLECTED, payload);
+  }
+  if (recipients.customerId) {
+    realtimeServer.to(userRoom(recipients.customerId)).emit(SOCKET_EVENTS.PAYMENT_COLLECTED, payload);
+  }
+}
+
+export function emitPaymentCorrected(
+  payload: PaymentCorrectedEventDto,
+  recipients: { riderId?: string | null },
+): void {
+  if (!realtimeServer) return;
+  realtimeServer.to(ADMINS_ROOM).emit(SOCKET_EVENTS.PAYMENT_CORRECTED, payload);
+  if (recipients.riderId) {
+    realtimeServer.to(userRoom(recipients.riderId)).emit(SOCKET_EVENTS.PAYMENT_CORRECTED, payload);
+  }
 }

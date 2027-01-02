@@ -36,8 +36,15 @@ const DUMMY_HASH =
   'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
 
 export class AuthService {
+  private static ensureRiderCanAuthenticate(user: IUser): void {
+    if (user.role === Role.RIDER && user.status === AccountStatus.SUSPENDED) {
+      throw AppError.accountSuspended('Your rider account is suspended. Please contact support.');
+    }
+  }
+
   /** Signs a backend session JWT. `sub` is the Mongo user id. */
   static issueToken(user: IUser, rememberMe = false): { token: string; expiresIn: number } {
+    this.ensureRiderCanAuthenticate(user);
     const expiresIn = rememberMe ? REMEMBER_ME_TTL_SECONDS : SESSION_TTL_SECONDS;
     const token = jwt.sign({ role: user.role }, env.JWT_SECRET, {
       subject: user._id.toString(),
@@ -112,11 +119,7 @@ export class AuthService {
     return this.authResponse(user);
   }
 
-  /**
-   * POST /auth/login: email or phone + password.
-   * Suspended users still get a session so the app can show /account-suspended;
-   * every protected route rejects them via authorize().
-   */
+  /** POST /auth/login: email or phone + password. */
   static async login(input: LoginData): Promise<AuthTokenResponse> {
     const user = await this.findByIdentifier(input.identifier, '+passwordHash');
 
@@ -138,6 +141,7 @@ export class AuthService {
       throw AppError.invalidCredentials();
     }
 
+    this.ensureRiderCanAuthenticate(user);
     return this.authResponse(user, input.rememberMe);
   }
 
@@ -196,6 +200,7 @@ export class AuthService {
       throw AppError.badRequest('Incorrect verification code.');
     }
 
+    this.ensureRiderCanAuthenticate(user);
     user.passwordHash = await hashPassword(input.newPassword);
     user.passwordReset = null;
     await user.save();
@@ -213,6 +218,7 @@ export class AuthService {
     let user = await UserModel.findOne({ firebaseUid: uid });
 
     if (user) {
+      this.ensureRiderCanAuthenticate(user);
       let modified = false;
       if (!user.email && email) {
         user.email = email;
@@ -229,6 +235,7 @@ export class AuthService {
     if (phone_number) {
       user = await UserModel.findOne({ phone: phone_number });
       if (user) {
+        this.ensureRiderCanAuthenticate(user);
         user.firebaseUid = uid;
         if (!user.email && email) user.email = email;
         await user.save();

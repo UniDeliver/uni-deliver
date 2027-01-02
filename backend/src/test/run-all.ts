@@ -10,6 +10,8 @@ const testFiles = [
   'src/test/reconciliation.unit.test.ts',
   'src/test/report-csv.unit.test.ts',
   'src/test/rider-order-summary.unit.test.ts',
+  'src/test/rider-account-details.api.test.ts',
+  'src/test/rider-account-rules.api.test.ts',
   'src/test/order-contract.unit.test.ts',
   'src/test/catalogue-contract.unit.test.ts',
   'src/test/fee-contract.unit.test.ts',
@@ -22,10 +24,15 @@ const testFiles = [
   'src/test/orders.api.test.ts',
   'src/test/fees.api.test.ts',
   'src/test/cod-payment-and-adapters.test.ts',
+  'src/test/cod-collection-and-corrections.api.test.ts',
   'src/test/admin-orders.api.test.ts',
+  'src/test/admin-access.api.test.ts',
+  'src/test/operations-journey.api.test.ts',
   'src/test/reports.api.test.ts',
   'src/test/feedback.api.test.ts',
   'src/test/sar3-profile-browsing.api.test.ts',
+  'src/test/sar4-checkout-handoff.api.test.ts',
+  'src/test/sar5-auth-boundaries.api.test.ts',
 ];
 
 const tsxCli = path.resolve(process.cwd(), 'node_modules/tsx/dist/cli.mjs');

@@ -38,7 +38,7 @@ GET /api/v1/rider/orders/available
 Authorization: Bearer <rider-token>
 ```
 
-The path and rider role are documented in `architecture.md` §7.5. The list route remains pending because `itemCount` semantics in `RiderAvailableOrderDto` still require Uthkarsha's decision.
+The path and rider role are documented in `architecture.md` §7.5. The route and its `RiderAvailableOrderDto` projection are implemented; the exact meaning of `itemCount` still requires Uthkarsha's decision.
 
 ### Eligibility rules
 
@@ -49,9 +49,11 @@ status = pending
 riderId = null
 ```
 
-It must also be excluded if the current rider rejected it. That exclusion is specified by `architecture.md` §9, but cannot be implemented against the current `OrderModel` until Uthkarsha approves and adds the rejection persistence contract. Do not query or write an undocumented field.
+It must also be excluded if the current rider rejected it. The canonical `OrderModel` persists `rejectedByRiderIds`, and the available-order query excludes orders rejected by the current rider.
 
 Orders assigned to another rider are excluded because they no longer satisfy `riderId = null`. Cancelled and other non-pending orders are excluded because they no longer satisfy `status = pending`.
+
+The requesting rider must also have an active account and `rider.isAvailable = true`. The available-list and accept operations use the same eligibility check; an unavailable rider receives `409 RIDER_NOT_ELIGIBLE` from either operation. Suspended accounts and non-rider roles remain rejected by the route authorization middleware.
 
 For admin rider selection, include active accounts that are available and do not filter by zone. The rider order list has no zone filter in its current contract. Sorting and pagination are not specified by the existing shared rider DTO or endpoint contract; do not add them without agreement.
 

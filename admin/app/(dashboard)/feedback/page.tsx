@@ -8,15 +8,15 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  LiveNotice,
   PageHeader,
   Pagination,
   Select,
   SkeletonRows,
-  StaleNotice,
   Table,
   Td,
 } from '../../../src/components/ui';
-import { useAdminQuery } from '../../../src/hooks/useAdminQuery';
+import { LIVE_REFRESH_MS, useAdminQuery } from '../../../src/hooks/useAdminQuery';
 import { feedbackApi } from '../../../src/features/feedback/api';
 import { PRIORITY_TONE, STATUS_TONE } from '../../../src/features/feedback/tones';
 import { formatAge, humanize } from '../../../src/lib/format';
@@ -40,7 +40,7 @@ export default function FeedbackQueuePage() {
   if (topic) params.set('topic', topic);
   if (priority) params.set('priority', priority);
 
-  const queue = useAdminQuery(`feedback:${params}`, token => feedbackApi.list(token, params));
+  const queue = useAdminQuery(`feedback:${params}`, token => feedbackApi.list(token, params), { refreshMs: LIVE_REFRESH_MS });
   const reset = (set: (v: string) => void) => (v: string) => {
     set(v);
     setPage(1);
@@ -49,7 +49,7 @@ export default function FeedbackQueuePage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Feedback & complaints" subtitle="Highest priority first, then oldest.">
-        {queue.stale && <StaleNotice />}
+        <LiveNotice updatedAt={queue.updatedAt} stale={queue.stale} />
       </PageHeader>
 
       <Card>

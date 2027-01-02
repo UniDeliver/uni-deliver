@@ -7,6 +7,8 @@ import {
   computeReportSummary,
   localRangeUtc,
 } from '@unideliver/shared';
+import { AuditLogModel } from '../../models/audit-log.model';
+import { CodPaymentModel } from '../../models/cod-payment.model';
 import { OrderModel } from '../../models/order.model';
 import { UserModel } from '../../models/user.model';
 import { toReportRecord } from './order-record';
@@ -35,7 +37,6 @@ const PROJECTION = {
   payment: 1,
   cancellation: 1,
   statusHistory: 1,
-  riderEarningPercentOfFee: 1,
 } as const;
 
 type RawOrder = Record<string, any>;
@@ -47,6 +48,14 @@ async function riderNamesFor(orders: RawOrder[]): Promise<Map<string, string>> {
   return new Map(riders.map(r => [String(r._id), r.name]));
 }
 
+/** The rider's share of the fee is fixed when the cash is recorded (KIR-3), so old reports do not change with the setting. */
+async function riderPercentsFor(orders: RawOrder[]): Promise<Map<string, number>> {
+  const payments = await CodPaymentModel.find({ orderId: { $in: orders.map(o => o._id) } })
+    .select('orderId riderEarningPercentOfFeeSnapshot')
+    .lean();
+  return new Map(payments.map(p => [String(p.orderId), p.riderEarningPercentOfFeeSnapshot]));
+}
+
 export class ReportsService {
   /** GET /admin/reports/summary?from=&to= */
   static async summary(from: string, to: string): Promise<ReportSummaryResponse> {
@@ -54,7 +63,7 @@ export class ReportsService {
     const window = { $gte: start, $lt: end };
 
     // Every order that touches the range on any metric's date basis, plus live ones.
-    const [inRange, active] = await Promise.all([
+    const [inRange, active, reassigned] = await Promise.all([
       OrderModel.find({
         $or: [
           { placedAt: window },
@@ -69,14 +78,19 @@ export class ReportsService {
       OrderModel.find({ status: { $in: ACTIVE_STATUSES } })
         .select(PROJECTION)
         .lean<RawOrder[]>(),
+      // Reassigning changes only the order's rider, so the audit log is the record of when it happened.
+      AuditLogModel.find({ entity: 'order', action: 'order.reassign', at: window }).select('at').lean(),
     ]);
 
-    const names = await riderNamesFor([...inRange, ...active]);
-    const records = inRange.map(o => toReportRecord(o, names));
+    const [names, riderPercents] = await Promise.all([riderNamesFor([...inRange, ...active]), riderPercentsFor(inRange)]);
+    const records = inRange.map(o =>
+      toReportRecord({ ...o, riderEarningPercentOfFee: riderPercents.get(String(o._id)) }, names),
+    );
+    const options = { reassignedAt: reassigned.map(a => a.at) };
 
     return {
-      summary: computeReportSummary(records, from, to),
-      daily: computeDailyBreakdown(records, from, to),
+      summary: computeReportSummary(records, from, to, options),
+      daily: computeDailyBreakdown(records, from, to, options),
       placedByHour: computePlacedByHour(records, from, to),
       live: computeLiveSnapshot(active.map(o => toReportRecord(o, names))),
       generatedAt: new Date().toISOString(),

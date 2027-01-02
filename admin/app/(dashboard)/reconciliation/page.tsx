@@ -17,11 +17,11 @@ import {
   ErrorState,
   Kpi,
   KpiSkeleton,
+  LiveNotice,
   PageHeader,
   SampleDataBanner,
   Select,
   SkeletonRows,
-  StaleNotice,
   Table,
   Td,
   TextInput,
@@ -29,7 +29,8 @@ import {
 import { CorrectionDialog, CorrectionHistoryDialog } from '../../../src/features/reconciliation/CorrectionDialog';
 import { SAMPLE_FROM, SAMPLE_TO } from '../../../src/features/reconciliation/fixtures';
 import { paymentsSource } from '../../../src/features/reconciliation/source';
-import { useAdminQuery } from '../../../src/hooks/useAdminQuery';
+import { useAdminOrderRealtime } from '../../../src/hooks/useAdminOrderRealtime';
+import { LIVE_REFRESH_MS, useAdminQuery } from '../../../src/hooks/useAdminQuery';
 import { formatDateTime, formatLkr, todayLocal } from '../../../src/lib/format';
 
 const STATE_TONES = { ok: 'green', mismatch: 'red', unpaid: 'amber', corrected: 'blue' } as const;
@@ -57,7 +58,10 @@ export default function ReconciliationPage() {
 
   // Load the whole period and filter here, so the rider list and totals always come from the same rows.
   const query = adminPaymentsQuerySchema.safeParse({ from, to });
-  const payments = useAdminQuery(query.success ? `payments:${from}:${to}` : null, token => paymentsSource.list(token, { from, to }));
+  const payments = useAdminQuery(query.success ? `payments:${from}:${to}` : null, token => paymentsSource.list(token, { from, to }), {
+    refreshMs: LIVE_REFRESH_MS,
+  });
+  useAdminOrderRealtime({ reloadPayments: payments.reload });
 
   const all = query.success ? payments.data : null;
   const riders = all ? cashTotalsByRider(all) : [];
@@ -75,10 +79,10 @@ export default function ReconciliationPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Reconciliation" subtitle="Cash on delivery: what riders should have collected and what they recorded.">
-        {payments.stale && <StaleNotice />}
+        <LiveNotice updatedAt={payments.updatedAt} stale={payments.stale} />
       </PageHeader>
 
-      {paymentsSource.isSample && <SampleDataBanner note="The payment service is not ready yet. Corrections here are not saved." />}
+      {paymentsSource.isSample && <SampleDataBanner note="Remove NEXT_PUBLIC_PAYMENTS_SOURCE=fixture to see live payments. Corrections here are not saved." />}
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5 text-label text-ink-soft">

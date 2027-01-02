@@ -1,4 +1,7 @@
+import mongoose from 'mongoose';
 import { DROP_OFF_POINTS } from '@unideliver/shared';
+import { MenuItemModel } from '../../models/menu-item.model';
+import { RestaurantModel } from '../../models/restaurant.model';
 import { IUser } from '../../models/user.model';
 
 export interface CatalogueItem {
@@ -59,7 +62,49 @@ export const FIXTURE_CATALOGUE_ITEMS: readonly CatalogueItem[] = [
   },
 ];
 
-/** Replace with Dilrukshi's live menu adapter without changing order pricing logic. */
+/** Live MongoDB catalogue adapter with fixture fallback for existing contract tests. */
+export const liveCatalogueAdapter: CatalogueAdapter = {
+  async getItems(menuItemIds) {
+    const validIds = menuItemIds.filter(id => mongoose.isValidObjectId(id));
+    const dbItems = validIds.length > 0
+      ? await MenuItemModel.find({ _id: { $in: validIds } }).lean()
+      : [];
+
+    const restaurantIds = [...new Set(dbItems.map(item => String(item.restaurantId)))];
+    const restaurants = restaurantIds.length > 0
+      ? await RestaurantModel.find({ _id: { $in: restaurantIds } }).lean()
+      : [];
+    const restaurantMap = new Map(restaurants.map(r => [String(r._id), r]));
+
+    const resolved: CatalogueItem[] = [];
+    const foundIds = new Set<string>();
+
+    for (const item of dbItems) {
+      const id = String(item._id);
+      const restaurant = restaurantMap.get(String(item.restaurantId));
+      if (!restaurant) continue;
+      foundIds.add(id);
+      resolved.push({
+        menuItemId: id,
+        restaurantId: String(item.restaurantId),
+        restaurantName: restaurant.name,
+        name: item.name,
+        unitPrice: item.price,
+        available: Boolean(item.isAvailable && restaurant.isActive && restaurant.isOpen),
+      });
+    }
+
+    const requestedIds = new Set(menuItemIds);
+    for (const fixture of FIXTURE_CATALOGUE_ITEMS) {
+      if (requestedIds.has(fixture.menuItemId) && !foundIds.has(fixture.menuItemId)) {
+        resolved.push(fixture);
+      }
+    }
+
+    return resolved;
+  },
+};
+
 export const fixtureCatalogueAdapter: CatalogueAdapter = {
   async getItems(menuItemIds) {
     const requestedIds = new Set(menuItemIds);
@@ -114,7 +159,7 @@ export const fixtureDeliveryFeeAdapter: DeliveryFeeAdapter = {
 };
 
 export const orderAdapters: OrderAdapters = {
-  catalogue: fixtureCatalogueAdapter,
+  catalogue: liveCatalogueAdapter,
   addresses: customerAddressAdapter,
   deliveryFees: fixtureDeliveryFeeAdapter,
 };

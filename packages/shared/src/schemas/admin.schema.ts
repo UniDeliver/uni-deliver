@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { OrderStatus, PaymentStatus } from '../enums';
+import { AccountStatus, OrderStatus, PaymentStatus, Role } from '../enums';
 import { REPORT_MAX_RANGE_DAYS, isLocalDate, localRangeDays } from '../reporting/time';
 import type { LiveSnapshot, ReportSummary } from '../reporting/metrics';
+import type { PaymentCorrectionDto } from './payment.schema';
+import type { RiderProfile } from '../types/auth.types';
 
 /**
  * Admin read contracts for SHA-2 (spec: docs/admin/SHA-1-operations-and-reconciliation.md,
@@ -88,6 +90,12 @@ export const adminRiderListQuerySchema = z
   .strict();
 export type AdminRiderListQuery = z.infer<typeof adminRiderListQuerySchema>;
 
+/** GET /admin/riders/:id */
+export const adminRiderParamsSchema = z.object({
+  id: objectIdSchema,
+}).strict();
+export type AdminRiderParams = z.infer<typeof adminRiderParamsSchema>;
+
 const assignmentStatusSchema = z.enum([OrderStatus.ACCEPTED, OrderStatus.PREPARING]);
 
 /** PATCH /admin/orders/:id/assign; reassignment has stale-rider protection. */
@@ -121,6 +129,18 @@ export interface AdminRiderDto {
   activeDeliveries: number;
 }
 
+export interface AdminRiderDetailsDto {
+  id: string;
+  role: Role.RIDER;
+  status: AccountStatus;
+  name: string;
+  phone: string;
+  email: string | null;
+  rider: RiderProfile | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** One row of the admin order list. Money in LKR cents, instants as ISO strings. */
 export interface AdminOrderRowDto {
   id: string;
@@ -146,14 +166,22 @@ export interface AdminOrderDetailDto extends AdminOrderRowDto {
   customerPhoneMasked: string;
   riderPhoneMasked: string | null;
   statusHistory: { status: OrderStatus; at: string; byRole: string; note?: string }[];
-  payment: { status: PaymentStatus; expected: number; amountCollected: number | null; collectedAt: string | null };
+  payment: {
+    status: PaymentStatus;
+    expected: number;
+    /** After corrections. */
+    amountCollected: number | null;
+    collectedAt: string | null;
+    /** What the rider recorded, before corrections. */
+    originalCollected: number | null;
+    corrections: PaymentCorrectionDto[];
+  };
   cancellation: { byRole: string; reason?: string; at: string } | null;
   feedbackTicketNos: string[];
 }
 
 /**
  * One choice in the admin rider picker: GET /admin/riders?available=true (owner: Subasinghe).
- * PROPOSED: the endpoint does not exist yet and is not in the SUB-1 contract.
  */
 export interface AdminAvailableRiderDto {
   id: string;

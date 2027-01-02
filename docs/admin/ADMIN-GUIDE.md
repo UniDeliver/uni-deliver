@@ -2,7 +2,7 @@
 
 How to use the Uni Deliver admin website day to day.
 
-**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 29 December 2026
+**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 2 January 2027
 
 All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Customers pay cash on delivery (COD).
 
@@ -11,9 +11,8 @@ All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Cust
 | Part | Today | Waiting for |
 | --- | --- | --- |
 | Sign-in | The password is **not checked**. Works in development only. | DIL-2 |
-| Order buttons (assign, reassign, prepare, advance, cancel) | Shown but switched off | Assignment: SUB. Status changes: UTH |
-| Reconciliation | Shows **sample data**. Corrections are not saved. | Payment service: KIR |
-| Restaurants, Settings & Fees | The menu links open a "not found" page | DIL |
+| Order buttons **Mark preparing**, **Advance status** and **Cancel order** | Shown but switched off | Status changes: UTH |
+| Settings & Fees | The menu link opens a "not found" page | DIL |
 
 Update this table when a part is ready.
 
@@ -48,6 +47,10 @@ Start here. The numbers are for today, except **In progress** and **Open complai
 
 The page refreshes every 30 seconds while its browser tab is open. **Refresh** updates it at once.
 
+### Live updates
+
+Overview, Orders and Reconciliation also update at once when a rider is assigned, cash is collected or a payment is corrected. For cash and corrections, a small message appears at the bottom right for 10 seconds. Click **Open** to see the order. New orders, cancellations and a rider's progress can take up to 30 seconds to appear.
+
 ## 3. Orders
 
 ### Find an order
@@ -76,7 +79,7 @@ Delivery and payment have **separate** labels: an order can be on its way and st
 
 ### Actions
 
-> These buttons are switched off until their backends are ready. The order page says which ones are not available.
+> **Assign rider** and **Reassign rider** work. The others are switched off until their backend is ready. The order page says which ones are not available.
 
 | Button | When you see it | What it does |
 | --- | --- | --- |
@@ -88,11 +91,11 @@ Delivery and payment have **separate** labels: an order can be on its way and st
 
 If you see **"This order changed. The latest state has been loaded."**, someone else changed the order first. Nothing you did was saved. Check the order and try again if it is still needed.
 
+If you see **"That rider is no longer available. Choose another rider."**, the rider went offline while you were choosing. The order has not changed.
+
 An admin cannot mark an order as delivered. That happens when the rider completes the delivery.
 
 ## 4. Reconciliation
-
-> This page shows sample data for now.
 
 Use it at the end of the day to check the cash from each rider.
 
@@ -108,7 +111,9 @@ Use it at the end of the day to check the cash from each rider.
 | Unpaid | Delivered, but no cash is recorded |
 | Corrected | An admin fixed the amount, and it now matches |
 
-**To correct an amount:** click **Correct**, then choose **Adjust amount** (for example `50.00` or `-50.00`) or **Reverse collection**. Write a reason of at least 10 characters and check the result shown before you save. The original record is always kept, and **History** shows every correction.
+**To correct an amount:** click **Correct**, then choose **Adjust amount** (for example `50.00` or `-50.00`) or **Reverse collection**. Write a reason of at least 10 characters and check the result shown before you save. The original record is always kept. **History** and the order page show every correction.
+
+If someone else corrected the payment first, yours is not saved and the latest amount is loaded. Check it before you try again.
 
 ## 5. Riders
 
@@ -159,7 +164,7 @@ The list shows the highest priority first, then the oldest. Payment, missing ite
 
 **End of the day**
 - [ ] Orders: nothing is left in progress
-- [ ] Reconciliation: check each rider's cash (after the payment service is ready)
+- [ ] Reconciliation: check each rider's cash
 - [ ] Reports: check today's totals and export them if needed
 
 ## If something goes wrong

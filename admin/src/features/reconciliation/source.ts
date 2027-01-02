@@ -13,9 +13,8 @@ import { SAMPLE_PAYMENTS } from './fixtures';
 /**
  * Where the reconciliation screen reads from and sends corrections to.
  *
- * Kirisshoban's payment API (GET /admin/payments, POST /admin/payments/:orderId/corrections)
- * does not exist yet, so labelled sample data is the default. Set
- * NEXT_PUBLIC_PAYMENTS_SOURCE=api to use the API once it is merged.
+ * Both use Kirisshoban's payment service (KIR-3). Set NEXT_PUBLIC_PAYMENTS_SOURCE=fixture to show
+ * labelled sample data instead.
  */
 export interface PaymentsSource {
   isSample: boolean;
@@ -25,11 +24,12 @@ export interface PaymentsSource {
 
 const apiSource: PaymentsSource = {
   isSample: false,
-  list(token, query) {
+  async list(token, query) {
     const params = new URLSearchParams({ from: query.from, to: query.to });
     if (query.riderId) params.set('riderId', query.riderId);
     if (query.state) params.set('state', query.state);
-    return adminApiClient<AdminPaymentRowDto[]>(`/admin/payments?${params}`, token);
+    const { items } = await adminApiClient<{ items: AdminPaymentRowDto[] }>(`/admin/payments?${params}`, token);
+    return items;
   },
   async correct(token, orderId, input) {
     await adminApiClient<unknown>(`/admin/payments/${encodeURIComponent(orderId)}/corrections`, token, {
@@ -77,4 +77,4 @@ const sampleSource: PaymentsSource = {
   },
 };
 
-export const paymentsSource: PaymentsSource = process.env.NEXT_PUBLIC_PAYMENTS_SOURCE === 'api' ? apiSource : sampleSource;
+export const paymentsSource: PaymentsSource = process.env.NEXT_PUBLIC_PAYMENTS_SOURCE === 'fixture' ? sampleSource : apiSource;

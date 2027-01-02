@@ -1,16 +1,22 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCart } from '@/features/cart/CartContext';
 import { useAuth } from '@/features/auth';
+import { authApi } from '@/api/auth.api';
 import { ApiError } from '@/api/client';
 import { ordersApi } from '@/api/orders.api';
 import { Brand, Font, Radius } from '@/theme/brand';
@@ -18,35 +24,17 @@ import { DROP_OFF_POINTS } from '@unideliver/shared';
 import type { CreateOrderInput } from '@unideliver/shared';
 import { formatLkr } from '@/lib/currency';
 
-const FIXTURE_MENU_ITEMS = [
-  {
-    menuItemId: '65f1a2b3c4d5e6f7a8b9c0d2',
-    restaurantId: '65f1a2b3c4d5e6f7a8b9c0d1',
-    restaurantName: 'Main Cafeteria',
-    name: 'Chicken Rice Bowl',
-    unitPrice: 85000, // LKR 850.00
-  },
-  {
-    menuItemId: '65f1a2b3c4d5e6f7a8b9c0d3',
-    restaurantId: '65f1a2b3c4d5e6f7a8b9c0d1',
-    restaurantName: 'Main Cafeteria',
-    name: 'Fresh Lime Juice',
-    unitPrice: 25000, // LKR 250.00
-  },
-];
-
 export default function CartScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const {
     items,
+    restaurantId,
     restaurantName,
     itemCount,
     itemsSubtotal,
     estimatedDeliveryFee,
     estimatedTotal,
-    addItem,
-    replaceCartWithItem,
     updateQuantity,
     removeItem,
     clearCart,
@@ -55,26 +43,81 @@ export default function CartScreen() {
   const [checkoutError, setCheckoutError] = React.useState<string | null>(null);
   const idempotencyRef = React.useRef<{ payload: string; key: string } | null>(null);
 
-  const defaultAddress = user?.addresses?.find(address => address.isDefault) ?? user?.addresses?.[0];
-  const deliveryAddressId = defaultAddress?.id ?? defaultAddress?._id;
-  const profileDropOff = DROP_OFF_POINTS.find(point => point.id === user?.dropOffPoint);
-  const deliveryAddressLabel = defaultAddress?.label ?? profileDropOff?.label ?? 'Campus drop-off point';
+  const savedAddresses = React.useMemo(() => user?.addresses ?? [], [user?.addresses]);
+  const defaultSavedAddress = React.useMemo(
+    () => savedAddresses.find(address => address.isDefault) ?? savedAddresses[0] ?? null,
+    [savedAddresses],
+  );
+  const [selectedAddressId, setSelectedAddressId] = React.useState<string | null>(
+    defaultSavedAddress?.id ?? defaultSavedAddress?._id ?? null,
+  );
+  const [addressModalOpen, setAddressModalOpen] = React.useState(false);
+  const [showQuickAdd, setShowQuickAdd] = React.useState(false);
+  const [newLabel, setNewLabel] = React.useState('');
+  const [newLine1, setNewLine1] = React.useState('');
+  const [newInstructions, setNewInstructions] = React.useState('');
+  const [savingAddress, setSavingAddress] = React.useState(false);
 
-  const handleAddFixture = (item: (typeof FIXTURE_MENU_ITEMS)[number]) => {
-    const res = addItem(item, 1);
-    if (!res.ok && res.conflict) {
-      Alert.alert(
-        'Start a new basket?',
-        `Your basket currently has items from ${restaurantName}. Replace them with items from ${item.restaurantName}?`,
-        [
-          { text: 'Keep current', style: 'cancel' },
-          {
-            text: 'Replace',
-            style: 'destructive',
-            onPress: () => replaceCartWithItem(item, 1),
-          },
-        ],
-      );
+  React.useEffect(() => {
+    if (savedAddresses.length === 0) {
+      setSelectedAddressId(null);
+      return;
+    }
+    const stillExists = savedAddresses.some(
+      addr => (addr.id ?? addr._id) === selectedAddressId,
+    );
+    if (!stillExists) {
+      setSelectedAddressId(defaultSavedAddress?.id ?? defaultSavedAddress?._id ?? null);
+    }
+  }, [savedAddresses, defaultSavedAddress, selectedAddressId]);
+
+  const selectedAddress = React.useMemo(
+    () => savedAddresses.find(addr => (addr.id ?? addr._id) === selectedAddressId) ?? defaultSavedAddress,
+    [savedAddresses, selectedAddressId, defaultSavedAddress],
+  );
+
+  const deliveryAddressId = selectedAddress?.id ?? selectedAddress?._id;
+  const profileDropOff = DROP_OFF_POINTS.find(point => point.id === user?.dropOffPoint);
+  const deliveryAddressLabel = selectedAddress?.label ?? profileDropOff?.label ?? 'Campus drop-off point';
+  const deliveryAddressDetail = selectedAddress
+    ? [selectedAddress.addressLine1, selectedAddress.addressLine2, selectedAddress.landmark]
+        .filter(Boolean)
+        .join(' • ')
+    : profileDropOff
+      ? `${profileDropOff.label} • Sabaragamuwa University`
+      : 'Add a saved campus spot or drop-off point';
+  const deliveryInstructions = selectedAddress?.instructions?.trim() || null;
+
+  const handleQuickAddAddress = async () => {
+    const label = newLabel.trim();
+    const addressLine1 = newLine1.trim();
+    if (label.length < 2 || addressLine1.length < 3) {
+      Alert.alert('Missing details', 'Please enter a spot label and hostel/building details.');
+      return;
+    }
+    setSavingAddress(true);
+    try {
+      const { user: updated } = await authApi.addAddress({
+        label,
+        addressLine1,
+        instructions: newInstructions.trim() || undefined,
+        isDefault: savedAddresses.length === 0,
+      });
+      await refreshUser();
+      const nextAddresses = updated.addresses ?? [];
+      const added = nextAddresses[nextAddresses.length - 1];
+      if (added) {
+        setSelectedAddressId(added.id ?? added._id ?? null);
+      }
+      setNewLabel('');
+      setNewLine1('');
+      setNewInstructions('');
+      setShowQuickAdd(false);
+      setAddressModalOpen(false);
+    } catch (err: any) {
+      Alert.alert('Could not save spot', err?.message ?? 'Please try again.');
+    } finally {
+      setSavingAddress(false);
     }
   };
 
@@ -145,32 +188,37 @@ export default function CartScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Drop-off card (placeholder until SAR-3 saved addresses) */}
+        {/* Drop-off card wired to SAR-3/SAR-4 saved campus addresses */}
         <View style={styles.card}>
           <View style={styles.dropOffRow}>
             <View style={styles.pinBadge}>
-              <Text style={styles.pinIcon}>📍</Text>
+              <Ionicons name="location" size={18} color={Brand.amberDeep} />
             </View>
             <View style={styles.dropOffInfo}>
               <Text style={styles.microLabel}>CAMPUS DROP-OFF</Text>
-              <Text style={styles.dropOffTitle}>{deliveryAddressLabel}</Text>
+              <Text style={styles.dropOffTitle} numberOfLines={1}>
+                {deliveryAddressLabel}
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.changeBtn}
-              onPress={() =>
-                Alert.alert('Saved Addresses', 'Address selection arrives in SAR-3.')
-              }
+              onPress={() => {
+                setShowQuickAdd(false);
+                setAddressModalOpen(true);
+              }}
             >
               <Text style={styles.changeBtnText}>Change</Text>
             </TouchableOpacity>
           </View>
           <View style={styles.addressNoteBox}>
-            <Text style={styles.addressNoteText}>
-              Main Lobby • 3rd Floor Lab 2
-            </Text>
-            <Text style={styles.addressHint}>
-              “Call upon arrival at the security post”
-            </Text>
+            <Text style={styles.addressNoteText}>{deliveryAddressDetail}</Text>
+            {deliveryInstructions ? (
+              <Text style={styles.addressHint}>“{deliveryInstructions}”</Text>
+            ) : (
+              <Text style={styles.addressHint}>
+                Tap Change to choose a saved spot or add delivery instructions.
+              </Text>
+            )}
           </View>
         </View>
 
@@ -193,25 +241,14 @@ export default function CartScreen() {
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Your basket is empty</Text>
             <Text style={styles.emptySubtitle}>
-              Add sample menu items below to test cart validation, quantity controls, and LKR totals. (Contract fixtures until DIL-2 live menu.)
+              Explore campus outlets and add meals or drinks to start a Cash on Delivery order.
             </Text>
-            <View style={styles.fixtureList}>
-              {FIXTURE_MENU_ITEMS.map((fixture) => (
-                <TouchableOpacity
-                  key={fixture.menuItemId}
-                  style={styles.fixtureBtn}
-                  onPress={() => handleAddFixture(fixture)}
-                >
-                  <View>
-                    <Text style={styles.fixtureName}>{fixture.name}</Text>
-                    <Text style={styles.fixturePrice}>
-                      {formatLkr(fixture.unitPrice)}
-                    </Text>
-                  </View>
-                  <Text style={styles.fixtureAddText}>+ Add</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <TouchableOpacity
+              style={styles.browseBtn}
+              onPress={() => router.push('/(customer)/(tabs)/home')}
+            >
+              <Text style={styles.browseBtnText}>Browse outlets</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.itemsList}>
@@ -262,13 +299,18 @@ export default function CartScreen() {
               </View>
             ))}
 
-            {/* Quick add sample item button */}
-            <TouchableOpacity
-              style={styles.addMoreBtn}
-              onPress={() => handleAddFixture(FIXTURE_MENU_ITEMS[1])}
-            >
-              <Text style={styles.addMoreText}>+ Add Sample Drink (Fixture)</Text>
-            </TouchableOpacity>
+            {restaurantId ? (
+              <TouchableOpacity
+                style={styles.addMoreBtn}
+                onPress={() =>
+                  router.push(`/(customer)/(tabs)/restaurant/${restaurantId}` as Href)
+                }
+              >
+                <Text style={styles.addMoreText}>
+                  + Add more from {restaurantName ?? 'this outlet'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
@@ -347,6 +389,136 @@ export default function CartScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Saved Campus Addresses Picker Modal */}
+      <Modal
+        visible={addressModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddressModalOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setAddressModalOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
+            <View style={styles.modalHeaderRow}>
+              <View>
+                <Text style={styles.modalTitle}>Delivery spot</Text>
+                <Text style={styles.modalSub}>Choose where the rider should meet you.</Text>
+              </View>
+              <TouchableOpacity onPress={() => setAddressModalOpen(false)} hitSlop={8}>
+                <Ionicons name="close" size={22} color={Brand.inkMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {showQuickAdd ? (
+              <View style={styles.quickAddForm}>
+                <Text style={styles.inputLabel}>Spot label</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Hostels Block B, Library Entrance"
+                  placeholderTextColor={Brand.inkMuted}
+                  value={newLabel}
+                  onChangeText={setNewLabel}
+                />
+                <Text style={styles.inputLabel}>Hostel / Building / Room</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Block B, Room 204"
+                  placeholderTextColor={Brand.inkMuted}
+                  value={newLine1}
+                  onChangeText={setNewLine1}
+                />
+                <Text style={styles.inputLabel}>Delivery instructions (optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Call at the security gate"
+                  placeholderTextColor={Brand.inkMuted}
+                  value={newInstructions}
+                  onChangeText={setNewInstructions}
+                />
+                <View style={styles.quickAddActions}>
+                  <TouchableOpacity
+                    style={styles.secondaryModalBtn}
+                    onPress={() => setShowQuickAdd(false)}
+                    disabled={savingAddress}
+                  >
+                    <Text style={styles.secondaryModalBtnText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.primaryModalBtn}
+                    onPress={() => void handleQuickAddAddress()}
+                    disabled={savingAddress}
+                  >
+                    {savingAddress ? (
+                      <ActivityIndicator size="small" color={Brand.surface} />
+                    ) : (
+                      <Text style={styles.primaryModalBtnText}>Save & use</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <ScrollView style={styles.addressListScroll} showsVerticalScrollIndicator={false}>
+                {savedAddresses.length === 0 ? (
+                  <View style={styles.noSavedBox}>
+                    <Text style={styles.noSavedText}>
+                      No saved campus spots yet. Using your registration drop-off point ({profileDropOff?.label ?? 'Campus'}).
+                    </Text>
+                  </View>
+                ) : (
+                  savedAddresses.map(addr => {
+                    const id = addr.id ?? addr._id ?? '';
+                    const active = id === deliveryAddressId;
+                    return (
+                      <TouchableOpacity
+                        key={id}
+                        style={[styles.savedOption, active && styles.savedOptionActive]}
+                        onPress={() => {
+                          setSelectedAddressId(id);
+                          setAddressModalOpen(false);
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <View style={styles.savedOptionTitleRow}>
+                            <Text style={styles.savedOptionLabel}>{addr.label}</Text>
+                            {addr.isDefault ? (
+                              <View style={styles.defaultTag}>
+                                <Text style={styles.defaultTagText}>Default</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                          <Text style={styles.savedOptionLine} numberOfLines={2}>
+                            {[addr.addressLine1, addr.addressLine2, addr.landmark]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </Text>
+                          {addr.instructions ? (
+                            <Text style={styles.savedOptionHint} numberOfLines={1}>
+                              “{addr.instructions}”
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Ionicons
+                          name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                          size={22}
+                          color={active ? Brand.green : Brand.inkMuted}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
+
+                <TouchableOpacity
+                  style={styles.addSpotBtn}
+                  onPress={() => setShowQuickAdd(true)}
+                >
+                  <Ionicons name="add-circle-outline" size={18} color={Brand.green} />
+                  <Text style={styles.addSpotBtnText}>Add new campus spot</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -828,5 +1000,174 @@ const styles = StyleSheet.create({
     color: Brand.surface,
     fontSize: 15,
     fontWeight: '800',
+  },
+  browseBtn: {
+    marginTop: 14,
+    backgroundColor: Brand.green,
+    borderRadius: Radius.pill,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  browseBtnText: {
+    color: Brand.surface,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(11, 31, 23, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: Brand.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '80%',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Brand.ink,
+  },
+  modalSub: {
+    fontSize: 13,
+    color: Brand.inkSoft,
+    marginTop: 2,
+  },
+  addressListScroll: {
+    maxHeight: 360,
+  },
+  noSavedBox: {
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: Brand.cream,
+    marginBottom: 12,
+  },
+  noSavedText: {
+    fontSize: 13,
+    color: Brand.inkSoft,
+    lineHeight: 19,
+  },
+  savedOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    backgroundColor: Brand.cream,
+    marginBottom: 10,
+  },
+  savedOptionActive: {
+    borderColor: Brand.green,
+    backgroundColor: Brand.greenTint,
+  },
+  savedOptionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  savedOptionLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Brand.ink,
+  },
+  defaultTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    backgroundColor: Brand.amberTint,
+  },
+  defaultTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: Brand.amberDeep,
+  },
+  savedOptionLine: {
+    fontSize: 12,
+    color: Brand.inkSoft,
+    marginTop: 3,
+  },
+  savedOptionHint: {
+    fontSize: 12,
+    color: Brand.inkMuted,
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  addSpotBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: Brand.green,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  addSpotBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Brand.green,
+  },
+  quickAddForm: {
+    gap: 8,
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Brand.inkSoft,
+    marginTop: 4,
+  },
+  input: {
+    backgroundColor: Brand.cream,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: Brand.ink,
+  },
+  quickAddActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  secondaryModalBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    alignItems: 'center',
+  },
+  secondaryModalBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Brand.ink,
+  },
+  primaryModalBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: Radius.pill,
+    backgroundColor: Brand.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryModalBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Brand.surface,
   },
 });

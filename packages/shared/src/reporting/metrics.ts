@@ -37,6 +37,8 @@ export interface ReportOrderRecord {
 export interface ReportOptions {
   onTimeTargetMinutes?: number;
   defaultRiderEarningPercent?: number;
+  /** When orders were moved to another rider (`order.reassign` audit entries). The order itself does not record it. */
+  reassignedAt?: readonly Date[];
 }
 
 export interface DurationStats {
@@ -203,15 +205,7 @@ export function computeReportSummary(
     if (accepted) acceptTimes.push(minutesBetween(o.placedAt, accepted.at));
   }
 
-  let reassignments = 0;
-  for (const o of orders) {
-    const h = o.statusHistory ?? [];
-    for (let i = 1; i < h.length; i++) {
-      if (h[i].status === OrderStatus.PENDING && h[i - 1].status === OrderStatus.ACCEPTED && inRange(h[i].at, start, end)) {
-        reassignments++;
-      }
-    }
-  }
+  const reassignments = (options.reassignedAt ?? []).filter(at => inRange(at, start, end)).length;
 
   // §4: on orders both delivered and collected in range, collected (net) must equal the snapshot total.
   const checked = delivered.filter(o => collectedInRange.includes(o));

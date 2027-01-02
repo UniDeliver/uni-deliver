@@ -15,7 +15,7 @@ import { adminApiClient } from '../../lib/api';
  */
 export const ORDER_ENDPOINTS_LIVE = {
   /** PATCH /admin/orders/:id/assign and GET /admin/riders?available=true: Subasinghe (SUB-1). */
-  assignment: false,
+  assignment: true,
   /** PATCH /admin/orders/:id/status: Uthkarsha (UTH-1). */
   status: false,
 };

@@ -49,12 +49,27 @@ test('binds only safe order identifiers and reports connect recovery', () => {
   ]);
 });
 
+test('payment events carry only the order and its number', () => {
+  const socket = new FakeSocket();
+  const messages: AdminRealtimeMessage[] = [];
+  bindAdminRealtimeEvents(socket, message => messages.push(message));
+
+  socket.emit('payment:collected', { orderId: 'order-1', orderNo: 'UD-1', amountCollected: 75000 });
+  socket.emit('payment:corrected', { orderId: 'order-1' });
+  socket.emit('payment:corrected', { orderNo: 'UD-1' });
+
+  assert.deepEqual(messages, [
+    { type: 'payment:collected', orderId: 'order-1', orderNo: 'UD-1' },
+    { type: 'payment:corrected', orderId: 'order-1', orderNo: null },
+  ]);
+});
+
 test('removes all event listeners when disposed', () => {
   const socket = new FakeSocket();
   const messages: AdminRealtimeMessage[] = [];
   const cleanup = bindAdminRealtimeEvents(socket, message => messages.push(message));
 
-  assert.equal(socket.listenerCount(), 5);
+  assert.equal(socket.listenerCount(), 9);
   cleanup();
   socket.emit('order:updated', { orderId: 'order-1' });
   socket.emit('connect');

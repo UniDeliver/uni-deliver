@@ -57,7 +57,7 @@ counted on a predictable day.
 | --- | --- | --- |
 | **Gross food value (GFV)** | Σ `pricing.itemsSubtotal` of orders delivered in range. | Money owed to outlets. Not platform revenue. |
 | **Delivery fees charged** | Σ `pricing.deliveryFee` of orders delivered in range. | The only income the platform earns in v1. |
-| **Rider share of fees** | Σ `round(deliveryFee × riderEarningPercentOfFee ÷ 100)` per order, using the percentage recorded for that order. | Formula owned by Kirisshoban (KIR-1). Rounded per order, half-up, to the cent. |
+| **Rider share of fees** | Σ `round(deliveryFee × riderEarningPercentOfFee ÷ 100)` per order, using the percentage saved with the COD payment when the cash was collected. Orders with no payment yet use the default (100%). | Formula owned by Kirisshoban (KIR-1). Rounded per order, half-up, to the cent. |
 | **Platform fee income** | `Delivery fees charged − Rider share of fees`. | With the current default of 100% this is 0. Confirm with the service provider. |
 | **COD collected** | Σ net collected amount with collection date in range, after applying admin corrections. | Comes from Kirisshoban's payment service. |
 | **COD outstanding** | Σ `pricing.total` of delivered orders whose payment is not collected. | Should always be 0 if the rule "delivered requires collected" (`architecture.md` §9) stays. Kept as a safety check. |
@@ -76,7 +76,7 @@ All durations are taken from `statusHistory` timestamps of orders delivered in r
 | **Delivery time** | `deliveredAt − placedAt`, median and 90th percentile. |
 | **On-time rate** | % of delivered orders with delivery time ≤ target. Target proposed: **45 minutes** (decision needed, §6). |
 | **Orders per rider** | Delivered count grouped by `riderId`, with each rider's median delivery time. |
-| **Reassignments** | Count of `accepted → pending` (admin unassign) transitions in range. |
+| **Reassignments** | Count of times an admin gave an order to another rider in range: `order.reassign` entries in `auditLogs`, by their `at` time. The first assignment is not counted. |
 
 Medians are used instead of averages so one very late order does not hide normal performance.
 

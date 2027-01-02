@@ -55,6 +55,8 @@ export default function CustomerHomeScreen() {
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [liveRestaurants, setLiveRestaurants] = useState<CatalogueRestaurantDto[] | null>(null);
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | null>(null);
@@ -80,13 +82,20 @@ export default function CustomerHomeScreen() {
             : "Couldn't refresh your active order. Pull down to retry.",
         );
       }
-      if (restRes.status === 'fulfilled' && Array.isArray(restRes.value) && restRes.value.length > 0) {
+      if (restRes.status === 'fulfilled' && Array.isArray(restRes.value)) {
         setLiveRestaurants(restRes.value);
+        setCatalogueError(null);
       } else {
-        setLiveRestaurants(null);
+        const err = restRes.status === 'rejected' ? restRes.reason : null;
+        setCatalogueError(
+          err instanceof ApiError
+            ? err.message
+            : "Couldn't load campus outlets. Check your connection and retry.",
+        );
       }
     } finally {
       setOrdersRefreshing(false);
+      setCatalogueLoading(false);
     }
   }, []);
 
@@ -98,13 +107,16 @@ export default function CustomerHomeScreen() {
   useOrderRefresh(refreshData);
 
   const activeDropOffLabel = useMemo(() => {
+    const defaultSaved =
+      user?.addresses?.find(a => a.isDefault) ?? user?.addresses?.[0];
+    if (defaultSaved?.label) return defaultSaved.label;
     const match = DROP_OFF_POINTS.find(p => p.id === user?.dropOffPoint);
     return match?.label ?? 'Campus entrance';
-  }, [user?.dropOffPoint]);
+  }, [user?.addresses, user?.dropOffPoint]);
 
   const catalogOutlets = useMemo<OutletPreview[]>(() => {
     if (!liveRestaurants || liveRestaurants.length === 0) {
-      return POPULAR_OUTLETS_FIXTURE;
+      return [];
     }
     return liveRestaurants.map((r, i) => {
       const fallback = POPULAR_OUTLETS_FIXTURE[i % POPULAR_OUTLETS_FIXTURE.length];
@@ -345,7 +357,34 @@ export default function CustomerHomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {filteredOutlets.length === 0 ? (
+        {catalogueLoading && catalogOutlets.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Loading campus outlets…</Text>
+            <Text style={styles.emptySub}>Fetching the latest restaurants and menus.</Text>
+          </View>
+        ) : catalogueError && catalogOutlets.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Couldn&apos;t reach outlets</Text>
+            <Text style={styles.emptySub}>{catalogueError}</Text>
+            <TouchableOpacity
+              style={styles.resetPill}
+              onPress={() => void refreshData()}
+            >
+              <Text style={styles.resetPillText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : catalogOutlets.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No outlets available yet</Text>
+            <Text style={styles.emptySub}>Pull down to refresh once campus outlets open.</Text>
+            <TouchableOpacity
+              style={styles.resetPill}
+              onPress={() => void refreshData()}
+            >
+              <Text style={styles.resetPillText}>Refresh</Text>
+            </TouchableOpacity>
+          </View>
+        ) : filteredOutlets.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No matching outlets</Text>
             <Text style={styles.emptySub}>Try clearing your search or choosing another category.</Text>

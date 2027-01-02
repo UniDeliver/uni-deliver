@@ -7,6 +7,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AdminRealtimeProvider, useAdminRealtime } from '../../src/context/AdminRealtimeContext';
 import { Icon } from '../../src/components/icons';
+import { LiveAlerts } from '../../src/components/LiveAlerts';
 import { Avatar } from '../../src/components/ui';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -161,12 +162,13 @@ function DashboardRouteContent({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  if (pathname.startsWith('/restaurants')) return children;
+  if (pathname.startsWith('/restaurants') || pathname.startsWith('/menu')) return children;
 
   return (
     <AdminRealtimeProvider token={token} role={role}>
       <RealtimeStatus />
       {children}
+      <LiveAlerts />
     </AdminRealtimeProvider>
   );
 }
@@ -176,7 +178,7 @@ function RealtimeStatus() {
   if (connectionStatus === 'connected') return null;
 
   return (
-    <div role="status" className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+    <div role="status" className="mb-4 rounded-lg border border-warn/20 bg-warn-container/60 px-4 py-2 text-xs text-warn">
       Live order updates are {connectionStatus === 'connecting' ? 'connecting' : 'disconnected'}; use the page refresh controls if needed.
     </div>
   );
@@ -185,7 +187,9 @@ function RealtimeStatus() {
 const navItems = [
   { label: 'Overview', href: '/', icon: 'dashboard' },
   { label: 'Orders', href: '/orders', icon: 'orders' },
+  { label: 'Reconciliation', href: '/reconciliation', icon: 'cash' },
   { label: 'Restaurants', href: '/restaurants', icon: 'store' },
+  { label: 'Menu Management', href: '/menu', icon: 'bag' },
   { label: 'Riders', href: '/riders', icon: 'bike' },
   { label: 'Customers', href: '/customers', icon: 'users' },
   { label: 'Settings & Fees', href: '/settings', icon: 'settings' },
