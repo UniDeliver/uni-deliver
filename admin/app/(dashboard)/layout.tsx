@@ -161,7 +161,7 @@ function DashboardRouteContent({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  if (pathname.startsWith('/restaurants')) return children;
+  if (pathname.startsWith('/restaurants') || pathname.startsWith('/menu')) return children;
 
   return (
     <AdminRealtimeProvider token={token} role={role}>
@@ -186,6 +186,7 @@ const navItems = [
   { label: 'Overview', href: '/', icon: 'dashboard' },
   { label: 'Orders', href: '/orders', icon: 'orders' },
   { label: 'Restaurants', href: '/restaurants', icon: 'store' },
+  { label: 'Menu Management', href: '/menu', icon: 'bag' },
   { label: 'Riders', href: '/riders', icon: 'bike' },
   { label: 'Customers', href: '/customers', icon: 'users' },
   { label: 'Settings & Fees', href: '/settings', icon: 'settings' },

@@ -1,0 +1,58 @@
+import type { MenuItem } from '../types';
+
+export const MOCK_MENU_ITEMS: MenuItem[] = [
+  {
+    _id: 'menu-town-bites-classic-burger',
+    restaurantId: 'restaurant-town-bites',
+    name: 'Classic Smash Burger',
+    description: 'Double beef patty, cheddar, lettuce, tomato, and house sauce.',
+    category: 'Burgers',
+    price: 125000,
+    isAvailable: true,
+  },
+  {
+    _id: 'menu-town-bites-crispy-chicken',
+    restaurantId: 'restaurant-town-bites',
+    name: 'Crispy Chicken Burger',
+    description: 'Crispy chicken, slaw, and a mild chilli mayo.',
+    category: 'Burgers',
+    price: 98000,
+    isAvailable: true,
+  },
+  {
+    _id: 'menu-town-bites-fries',
+    restaurantId: 'restaurant-town-bites',
+    name: 'Seasoned Fries',
+    description: 'Golden fries with the house seasoning.',
+    category: 'Fast food',
+    price: 45000,
+    isAvailable: false,
+  },
+  {
+    _id: 'menu-campus-kitchen-rice',
+    restaurantId: 'restaurant-campus-kitchen',
+    name: 'Sri Lankan Rice & Curry',
+    description: 'Steamed rice with seasonal curries and sambol.',
+    category: 'Rice & curry',
+    price: 85000,
+    isAvailable: true,
+  },
+  {
+    _id: 'menu-campus-kitchen-kottu',
+    restaurantId: 'restaurant-campus-kitchen',
+    name: 'Vegetable Kottu',
+    description: 'Chopped roti tossed with vegetables and spices.',
+    category: 'Sri Lankan',
+    price: 75000,
+    isAvailable: true,
+  },
+  {
+    _id: 'menu-green-leaf-iced-coffee',
+    restaurantId: 'restaurant-green-leaf',
+    name: 'Iced Coffee',
+    description: 'Chilled coffee served over ice.',
+    category: 'Beverages',
+    price: 55000,
+    isAvailable: true,
+  },
+];
