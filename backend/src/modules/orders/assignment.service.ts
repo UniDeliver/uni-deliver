@@ -27,7 +27,7 @@ function assertOrderId(id: string): void {
   }
 }
 
-async function findEligibleRider(id: string): Promise<IUser> {
+export async function findEligibleRider(id: string): Promise<IUser> {
   if (!/^[a-f0-9]{24}$/i.test(id) || !mongoose.isValidObjectId(id)) {
     throw AppError.validationError('Invalid rider ID.');
   }
