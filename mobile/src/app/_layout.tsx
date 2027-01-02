@@ -13,6 +13,7 @@ import {
 import { Caveat_700Bold } from '@expo-google-fonts/caveat/700Bold';
 import { AuthProvider, useAuth } from '@/features/auth';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
+import { NetworkStatusBanner } from '@/components/NetworkStatusBanner';
 import { markSplashDone } from '@/lib/splash-state';
 
 // Keep the native splash up until AnimatedSplash has mounted and takes over
@@ -35,6 +36,7 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthProvider>
+        <NetworkStatusBanner />
         <Stack screenOptions={{ headerShown: false, animation: 'fade', animationDuration: 320 }}>
           <Stack.Screen name="index" options={{ animation: 'none' }} />
           {/* No cross-fade: the splash hands off to welcome frame-for-frame, a fade would dim it */}

@@ -69,10 +69,28 @@ export async function apiClient<T>(
     }
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      ...(controller && !options.signal ? { signal: controller.signal } : {}),
+    });
+  } catch (err: any) {
+    const isTimeout = err?.name === 'AbortError';
+    throw new ApiError(
+      isTimeout
+        ? 'Request timed out. Please check your connection and try again.'
+        : 'You appear to be offline or the server is unreachable. Check your connection and try again.',
+      'NETWORK_ERROR',
+      0,
+    );
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 
   const isJson = response.headers.get('content-type')?.includes('application/json');
   const data: ApiResponse<T> = isJson ? await response.json() : null;
