@@ -2,7 +2,7 @@
 
 How to use the Uni Deliver admin website day to day.
 
-**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 30 December 2026
+**Owner:** M. Sharupan (SHA-5) · **Status:** Draft, last checked against the code on 2 January 2027
 
 All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Customers pay cash on delivery (COD).
 
@@ -12,8 +12,7 @@ All times and dates are Sri Lanka time (Asia/Colombo). All money is in LKR. Cust
 | --- | --- | --- |
 | Sign-in | The password is **not checked**. Works in development only. | DIL-2 |
 | Order buttons **Mark preparing**, **Advance status** and **Cancel order** | Shown but switched off | Status changes: UTH |
-| Reconciliation | Shows **sample data**. Corrections are not saved. | Payment service: KIR |
-| Restaurants, Settings & Fees | The menu links open a "not found" page | DIL |
+| Settings & Fees | The menu link opens a "not found" page | DIL |
 
 Update this table when a part is ready.
 
@@ -47,6 +46,10 @@ Start here. The numbers are for today, except **In progress** and **Open complai
 - **Orders placed today, by hour:** shows the busy hours. Point at a bar for the number, or open **Show as table**.
 
 The page refreshes every 30 seconds while its browser tab is open. **Refresh** updates it at once.
+
+### Live updates
+
+Overview, Orders and Reconciliation also update at once when a rider is assigned, cash is collected or a payment is corrected. For cash and corrections, a small message appears at the bottom right for 10 seconds. Click **Open** to see the order. New orders, cancellations and a rider's progress can take up to 30 seconds to appear.
 
 ## 3. Orders
 
@@ -94,8 +97,6 @@ An admin cannot mark an order as delivered. That happens when the rider complete
 
 ## 4. Reconciliation
 
-> The payments here are real. The **Correct** button is switched off until its backend is ready.
-
 Use it at the end of the day to check the cash from each rider.
 
 1. Choose the dates, and a rider if you want.
@@ -110,7 +111,9 @@ Use it at the end of the day to check the cash from each rider.
 | Unpaid | Delivered, but no cash is recorded |
 | Corrected | An admin fixed the amount, and it now matches |
 
-**To correct an amount:** click **Correct**, then choose **Adjust amount** (for example `50.00` or `-50.00`) or **Reverse collection**. Write a reason of at least 10 characters and check the result shown before you save. The original record is always kept, and **History** shows every correction.
+**To correct an amount:** click **Correct**, then choose **Adjust amount** (for example `50.00` or `-50.00`) or **Reverse collection**. Write a reason of at least 10 characters and check the result shown before you save. The original record is always kept. **History** and the order page show every correction.
+
+If someone else corrected the payment first, yours is not saved and the latest amount is loaded. Check it before you try again.
 
 ## 5. Riders
 

@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2027-01-02 by T. Saruhasan · **Branch:** `feature/SAR-5-auth-and-usability-verification`
+> **Last updated:** 2027-01-02 by M. Sharupan · **Branch:** `feature/SHA-4-operations-completion`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -56,7 +56,7 @@ This file is the single place to see **what is done, what is next and who owns i
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | ✅ KIR-2 | 🟪 KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
 | L.H.S.H. Dilrukshi | Administrator | ⬜ DIL-1 | 🟨 DIL-2 | 🟨 DIL-3 | ⬜ DIL-4 | ⬜ DIL-5 | ⬜ DIL-6 |
-| M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | ⬜ SHA-4 | ⬜ SHA-5 | ⬜ SHA-6 |
+| M. Sharupan | Administrator | 🟨 SHA-1 | 🟨 SHA-2 | 🟨 SHA-3 | 🟨 SHA-4 | 🟨 SHA-5 | 🟨 SHA-6 |
 
 > 🟨 on a later-phase package (for example SAR-3, DIL-3, KIR-4) means some groundwork was laid early as part of the auth work. It does **not** mean the package has started properly. See the ticked items under each package.
 
@@ -140,6 +140,11 @@ These are not finished work. Each one names an owner. Move items to the relevant
 | 10 | Order, catalogue, delivery-zone, settings, feedback and audit-log models from `architecture.md` §8 do not exist in code yet. | Uthkarsha, Dilrukshi, Sharupan | Expected, P2/P3 |
 | 11 | ~~Admin site used Next.js 16.4.0, which has 2 critical remote-code-execution vulnerabilities.~~ Upgraded to 16.4.6 on `feature/SHA-2-nextjs-security`. Run `npm install` in `admin/` after pulling. | Sharupan (SHA-2) | Done |
 | 12 | `npm audit` (2026-12-27) still reports vulnerable packages: `backend/` 17 (4 critical, including `mongoose`/`mongodb`), `mobile/` 22 (1 critical), `admin/` 9, mostly development tools (1 critical). Backend fixes are available without a major upgrade; some mobile ones need an Expo upgrade. | Each app's owner | High (before release) |
+| 13 | **Checkout always charges LKR 100.00 delivery.** `orderAdapters` uses `fixtureDeliveryFeeAdapter` instead of the fee service (KIR-2), so zone fees are ignored. | Uthkarsha with Kirisshoban | High |
+| 14 | Checkout accepts orders while **Accepting orders** is off or below the minimum amount. | Uthkarsha with Kirisshoban | High |
+| 15 | The two built-in demo menu items can be ordered although they are not in the database (`liveCatalogueAdapter` falls back to fixtures). | Uthkarsha with Saruhasan | High (before release) |
+| 16 | New orders, customer cancellations and rider status changes send no Socket.IO event. | Uthkarsha with Kirisshoban | Medium |
+| 17 | Every order is saved with the zone name "Campus", so orders cannot be filtered by zone. | Saruhasan with Uthkarsha | Medium |
 
 ---
 
@@ -705,7 +710,7 @@ Prerequisites: ALL-P1; DIL-2 admin layout contract; UTH-2; KIR-2
 - [x] Read/query interfaces over shared order/payment models; labelled fixtures until live. Shared contracts are in `packages/shared/src/schemas/admin.schema.ts` and metrics in `packages/shared/src/reporting/`. Reports and the admin order views read Uthkarsha's `OrderModel` (UTH-2); delivery time comes from `statusHistory` (`backend/src/modules/reports/order-record.ts`).
 - [x] Feedback model and submission/admin handling contract with ownership checks. API F1–F7 is under `backend/src/modules/feedback/`, with audit entries in `auditLogs`.
 - [x] Pagination, date filters, timezone treatment (Asia/Colombo day boundaries, 92-day report limit)
-- [ ] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment (with rider picker) and status adapters (`admin/src/features/orders/`) are written. Assign and Reassign are on and use Subasinghe's endpoints; Mark preparing, Advance and Cancel stay disabled until Uthkarsha's status endpoint is in `develop` (`ORDER_ENDPOINTS_LIVE` has one switch for each). The reconciliation screen and correction form (`admin/src/features/reconciliation/`) are built on labelled sample data until Kirisshoban's payment API exists (`NEXT_PUBLIC_PAYMENTS_SOURCE=api` switches to it).
+- [x] Assignment/correction UI adapters for Subasinghe and Kirisshoban. Assignment (with rider picker) and status adapters (`admin/src/features/orders/`) are written. Assign and Reassign are on and use Subasinghe's endpoints; Mark preparing, Advance and Cancel stay disabled until Uthkarsha's status endpoint is in `develop` (`ORDER_ENDPOINTS_LIVE` has one switch for each). The reconciliation screen and correction form (`admin/src/features/reconciliation/`) use Kirisshoban's payment API (KIR-3).
 
 **Completion checks**
 - [ ] Dashboard/order list layouts and report interfaces use shared models and agreed contracts. They use the shared models, but the order contract is not yet agreed with Uthkarsha (UTH-1).
@@ -728,37 +733,41 @@ Prerequisites: SHA-2; SAR-2; UTH-3; SUB-2; KIR-2
 - [ ] Admin can monitor orders and invoke only allowed operational actions
 - [ ] Reports reconcile against known sample data; feedback submission and resolution persist with permissions
 
-#### SHA-4 Realtime dashboard and payment reconciliation · Week 11 · 20 units · ⬜ Backlog
+#### SHA-4 Realtime dashboard and payment reconciliation · Week 11 · 20 units · 🟨 In Progress
+
+Branch: `feature/SHA-4-operations-completion`. Evidence: [`docs/admin/SHA-5-acceptance-evidence.md`](docs/admin/SHA-5-acceptance-evidence.md).
 
 Prerequisites: SHA-3; SUB-3; KIR-3; KIR-4 event contract; UTH-4
 
 **Work steps**
-- [ ] Dashboard alerts via Kirisshoban's transport; refetch affected records
-- [ ] Wire Subasinghe's assignment APIs; reconciliation/correction screens via Kirisshoban's audited service (the reconciliation screen reads `GET /admin/payments`; saving corrections waits for KIR-3, `CORRECTIONS_ENDPOINT_LIVE`)
-- [ ] Show delivered and paid states separately; handle stale conflicting actions
-- [ ] Integrate Uthkarsha's feedback form with admin handling
-- [ ] Verify reports after payment correction, cancellation and reassignment
+- [x] Dashboard alerts via Kirisshoban's transport; refetch affected records (`admin/src/realtime/`). The backend does not send events for new orders, cancellations or rider progress yet (issue #16), so those wait for the 30-second refresh.
+- [x] Wire Subasinghe's assignment APIs; reconciliation/correction screens via Kirisshoban's audited service
+- [x] Show delivered and paid states separately; handle stale conflicting actions
+- [ ] Integrate Uthkarsha's feedback form with admin handling (the API path is tested with the form's fields; not tried on a phone yet)
+- [x] Verify reports after payment correction, cancellation and reassignment (`backend/src/test/operations-journey.api.test.ts`)
 
 **Completion checks**
-- [ ] Dashboard refreshes from authoritative data after alerts; assignment and COD corrections audited
+- [x] Dashboard refreshes from authoritative data after alerts; assignment and COD corrections audited
 - [ ] Customer feedback reaches admin; status changes respect the common lifecycle
 
-#### SHA-5 Report reconciliation and admin acceptance testing · Weeks 12-13 · 20 units · ⬜ Backlog
+#### SHA-5 Report reconciliation and admin acceptance testing · Weeks 12-13 · 20 units · 🟨 In Progress
 
 Prerequisites: SHA-4; gate I1
 
 **Work steps**
-- [ ] Verify report totals against a known dataset (timezone boundaries, cancelled orders, unpaid delivered orders, reversals)
-- [ ] Test role permissions, stale actions, feedback ownership
+- [x] Verify report totals against a known dataset (timezone boundaries, cancelled orders, unpaid delivered orders, reversals): `reports.api.test.ts`, `operations-journey.api.test.ts`
+- [x] Test role permissions, stale actions, feedback ownership: `admin-access.api.test.ts`, `feedback.api.test.ts`
 - [ ] Service-provider walkthrough; fix defects
-- [ ] Cross-review Uthkarsha's order/idempotency tests
-- [ ] Assemble acceptance evidence; list open blockers; admin operations guide (guide drafted early: [`docs/admin/ADMIN-GUIDE.md`](docs/admin/ADMIN-GUIDE.md))
+- [x] Cross-review Uthkarsha's order/idempotency tests. Retries are safe; checkout problems found are issues #13 to #17.
+- [ ] Assemble acceptance evidence; list open blockers; admin operations guide (drafted: [`evidence`](docs/admin/SHA-5-acceptance-evidence.md), [`guide`](docs/admin/ADMIN-GUIDE.md); the service provider's part is empty)
 
 **Completion checks**
-- [ ] Report totals match source records across dates, cancellations and payment corrections
+- [x] Report totals match source records across dates, cancellations and payment corrections
 - [ ] Service provider verifies monitoring, assignment, feedback and reconciliation workflows
 
-#### SHA-6 Admin release verification and final presentation · Week 14 · 10 units · ⬜ Backlog
+#### SHA-6 Admin release verification and final presentation · Week 14 · 10 units · 🟨 In Progress
+
+Only the checklist, smoke-test and demo drafts exist: [`docs/admin/SHA-6-release-and-demo.md`](docs/admin/SHA-6-release-and-demo.md). Nothing has been released or rehearsed.
 
 Prerequisites: SHA-5; gate R1
 
@@ -827,6 +836,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2027-01-02 | M. Sharupan | SHA-4 on `feature/SHA-4-operations-completion`: payment corrections are on; Overview, Orders and Reconciliation update live, with pop-ups for cash and corrections; the order page lists corrections; the Reconciliation menu link is back; reports use the rider share saved with each payment. Added `operations-journey.api.test.ts` and drafts of the SHA-5 evidence and SHA-6 release documents. The cross-review of checkout found issues #13 to #17. Backend 140 and admin 6 tests passed. |
 | 2027-01-02 | T. Saruhasan | SAR-4 merged into `develop`/`main` (`450d1da`). SAR-5 moved to Review on `feature/SAR-5-auth-and-usability-verification`: added `backend/src/test/sar5-auth-boundaries.api.test.ts` (expired/malformed/wrong-secret/wrong-issuer JWTs, signup role escalation, suspended customer blocks, cross-user address isolation, profile role tampering, role route guards, 5-attempt password-reset lockout), added secret-free `.env.example` files (`backend/`, `admin/`, `mobile/`), recorded `SAR-1` identity/OTP decisions, usability checklist, and `SUB-5` cross-review in `docs/customer/SAR-5-verification-and-usability.md`. Verified: `backend` build (0 errors), `npm --prefix backend test` (137/137 passed). |
 | 2027-01-02 | T. Saruhasan | SAR-3 merged into `develop` (PR #31, `2063b89`) and marked Done. SAR-4 moved to Review on `feature/SAR-4-checkout-handoff` (synced with latest `develop` `a184fa8`): wired live MongoDB catalogue adapter into `POST /orders`, connected saved campus address selector and quick-add modal into `cart.tsx`, removed catalogue fixture fallbacks in `home.tsx`/`restaurant/[id].tsx`/`cart.tsx`, added push-token register/remove lifecycle (`push-notifications.ts`), offline `NetworkStatusBanner` + session recovery, cart user-switch cleanup, Expo Android/iOS config (`app.json`), and `sar4-checkout-handoff.api.test.ts`. |
 | 2026-12-30 | R. Kirisshoban | KIR-3 moved to Review on `feature/KIR-3-cod-collection-and-corrections` (branched from latest `develop` after PRs #32/#33 merged): implemented `POST /api/v1/rider/orders/:orderId/collect-payment` and `POST /api/v1/admin/payments/:orderId/corrections` with atomic duplicate/stale guards, `auditLogs` (`payment.collect` & `payment.correction`), order payment sync, and realtime event helpers; added mobile rider COD collection flow (`active.tsx`) and Earnings history tab (`earnings.tsx`) separating delivery-fee earnings from gross COD cash; added `cod-collection-and-corrections.api.test.ts`. Verified: `backend` `npm run build` (0 errors) and `npm test` (114/114 passed). |
