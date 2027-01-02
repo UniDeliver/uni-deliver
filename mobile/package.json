@@ -49,7 +49,11 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "tsx --test src/features/rider/*.test.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/features/rider/*.test.ts",
+    "export:android": "expo export --platform android",
+    "build:android:preview": "eas build --platform android --profile preview",
+    "build:android:production": "eas build --platform android --profile production"
   },
   "private": true
 }

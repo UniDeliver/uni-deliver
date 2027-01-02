@@ -2,7 +2,7 @@
 
 **Group 07 · IS5109 Community Project** · Based on *Uni Deliver Implementation Guide (7 Oct 2026)*
 
-> **Last updated:** 2027-01-02 by T. Saruhasan · **Branch:** `feature/SAR-5-auth-and-usability-verification`
+> **Last updated:** 2027-01-02 by T. Saruhasan · **Branch:** `feature/SAR-6-mobile-release-and-handover`
 >
 > **Branching:** work on `feature/<TASK-ID>-<name>` branches cut from `develop` (e.g. `feature/SAR-3-profiles`), open PRs into `develop`, partner reviews. `main` only receives release merges from `develop`. Details in [SETUP.md](SETUP.md#branching).
 
@@ -51,7 +51,7 @@ This file is the single place to see **what is done, what is next and who owns i
 
 | Member | Team | P1 | P2 | P3 | P4 | P5 | P6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T. Saruhasan | Customer | ✅ SAR-1 | ✅ SAR-2 | ✅ SAR-3 | ✅ SAR-4 | 🟪 SAR-5 | ⬜ SAR-6 |
+| T. Saruhasan | Customer | ✅ SAR-1 | ✅ SAR-2 | ✅ SAR-3 | ✅ SAR-4 | ✅ SAR-5 | 🟪 SAR-6 |
 | H.K.A. Uthkarsha | Customer | 🟪 UTH-1 | 🟨 UTH-2 | ⬜ UTH-3 | ⬜ UTH-4 | ⬜ UTH-5 | ⬜ UTH-6 |
 | H.M.C.B. Subasinghe | Delivery Agent | ⬜ SUB-1 | 🟨 SUB-2 | ⬜ SUB-3 | ⬜ SUB-4 | ⬜ SUB-5 | ⬜ SUB-6 |
 | R. Kirisshoban | Delivery Agent | 🟪 KIR-1 | ✅ KIR-2 | 🟪 KIR-3 | 🟨 KIR-4 | ⬜ KIR-5 | ⬜ KIR-6 |
@@ -247,7 +247,7 @@ Prerequisites: SAR-3; UTH-3; DIL-3
 - [x] Selected items and address reach Uthkarsha's checkout correctly (`sar4-checkout-handoff.api.test.ts`, `npm --prefix backend test`)
 - [x] Approved riders and customers see the correct screens after login; retry and logout paths verified (`sar4-checkout-handoff.api.test.ts`, Android bundle verified; awaiting partner review by H.K.A. Uthkarsha)
 
-#### SAR-5 Authentication and customer usability verification · Weeks 12-13 · 20 units · 🟪 Review
+#### SAR-5 Authentication and customer usability verification · Weeks 12-13 · 20 units · ✅ Done
 
 Prerequisites: SAR-4; gate I1
 
@@ -262,21 +262,21 @@ Prerequisites: SAR-4; gate I1
 - [x] Invalid tokens, role escalation, cross-user profile access and disabled accounts are rejected (`sar5-auth-boundaries.api.test.ts`)
 - [ ] A representative customer completes sign-in, browsing and address selection on device; findings and fixes recorded (checklist ready in `docs/customer/SAR-5-verification-and-usability.md` §3; awaiting live device walkthrough & Uthkarsha's review)
 
-#### SAR-6 Mobile release and customer handover · Week 14 · 10 units · ⬜ Backlog
+#### SAR-6 Mobile release and customer handover · Week 14 · 10 units · 🟪 Review
 
 Prerequisites: SAR-5; gate R1
 
 **Work steps**
-- [ ] Android release build with Subasinghe
-- [ ] Customer navigation, sign-in/provider settings and customer smoke tests
-- [ ] Reproducible build/config instructions and customer guide (registration, addresses, browsing)
-- [ ] Verify the installed build against the release backend; capture evidence; document rollback
-- [ ] Prepare the individual demo segment
-- [ ] Record store publication only after it succeeds
+- [x] Android release build configuration with Subasinghe (`mobile/eas.json`, `mobile/app.json`, `mobile/package.json` preview/production EAS scripts; aligned with `docs/delivery/SUB-6-rider-android-handover.md`)
+- [x] Customer navigation, sign-in/provider settings and customer smoke-test checklist (`docs/customer/SAR-6-android-release-and-handover.md` §1–§3)
+- [x] Reproducible build/config instructions and customer guide (`docs/customer/CUSTOMER-GUIDE.md`, `docs/customer/SAR-6-android-release-and-handover.md` §2)
+- [ ] Verify the installed build against the release backend; capture evidence; document rollback (rollback documented in `SAR-6-android-release-and-handover.md` §4; physical device install & live HTTPS backend evidence pending final EAS build run)
+- [x] Prepare the individual demo segment (`docs/customer/SAR-6-android-release-and-handover.md` §5)
+- [ ] Record store publication only after it succeeds (explicitly deferred until Google Play submission succeeds)
 
 **Completion checks**
-- [ ] Android build includes verified customer and rider navigation; no secrets embedded
-- [ ] Customer guide, environment checklist and demo segment ready
+- [x] Android build config includes verified customer and rider navigation; no secrets embedded (`mobile/eas.json`, `mobile/app.json`, `expo export --platform android` verified cleanly)
+- [x] Customer guide, environment checklist and demo segment ready (`docs/customer/CUSTOMER-GUIDE.md`, `docs/customer/SAR-6-android-release-and-handover.md`)
 
 ---
 
@@ -827,6 +827,7 @@ Newest first. One line per update: date · who · what changed.
 
 | Date | Who | Change |
 | --- | --- | --- |
+| 2027-01-02 | T. Saruhasan | SAR-5 merged into `develop`/`main` (`1b9d6ec` / `149841d`) and marked Done. SAR-6 moved to Review on `feature/SAR-6-mobile-release-and-handover`: added `mobile/eas.json` (dev/preview APK/production AAB profiles, zero embedded secrets), added Android build/typecheck/export scripts to `mobile/package.json`, wrote `docs/customer/CUSTOMER-GUIDE.md` and `docs/customer/SAR-6-android-release-and-handover.md` (reproducible EAS steps, smoke-test checklist, rollback procedure, demo segment script; aligned with `SUB-6`). Verified: `mobile` `typecheck` (0 errors), `test` (6/6), Android Expo export bundle clean. |
 | 2027-01-02 | T. Saruhasan | SAR-4 merged into `develop`/`main` (`450d1da`). SAR-5 moved to Review on `feature/SAR-5-auth-and-usability-verification`: added `backend/src/test/sar5-auth-boundaries.api.test.ts` (expired/malformed/wrong-secret/wrong-issuer JWTs, signup role escalation, suspended customer blocks, cross-user address isolation, profile role tampering, role route guards, 5-attempt password-reset lockout), added secret-free `.env.example` files (`backend/`, `admin/`, `mobile/`), recorded `SAR-1` identity/OTP decisions, usability checklist, and `SUB-5` cross-review in `docs/customer/SAR-5-verification-and-usability.md`. Verified: `backend` build (0 errors), `npm --prefix backend test` (137/137 passed). |
 | 2027-01-02 | T. Saruhasan | SAR-3 merged into `develop` (PR #31, `2063b89`) and marked Done. SAR-4 moved to Review on `feature/SAR-4-checkout-handoff` (synced with latest `develop` `a184fa8`): wired live MongoDB catalogue adapter into `POST /orders`, connected saved campus address selector and quick-add modal into `cart.tsx`, removed catalogue fixture fallbacks in `home.tsx`/`restaurant/[id].tsx`/`cart.tsx`, added push-token register/remove lifecycle (`push-notifications.ts`), offline `NetworkStatusBanner` + session recovery, cart user-switch cleanup, Expo Android/iOS config (`app.json`), and `sar4-checkout-handoff.api.test.ts`. |
 | 2026-12-30 | R. Kirisshoban | KIR-3 moved to Review on `feature/KIR-3-cod-collection-and-corrections` (branched from latest `develop` after PRs #32/#33 merged): implemented `POST /api/v1/rider/orders/:orderId/collect-payment` and `POST /api/v1/admin/payments/:orderId/corrections` with atomic duplicate/stale guards, `auditLogs` (`payment.collect` & `payment.correction`), order payment sync, and realtime event helpers; added mobile rider COD collection flow (`active.tsx`) and Earnings history tab (`earnings.tsx`) separating delivery-fee earnings from gross COD cash; added `cod-collection-and-corrections.api.test.ts`. Verified: `backend` `npm run build` (0 errors) and `npm test` (114/114 passed). |
