@@ -2,7 +2,21 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Badge, Button, Card, EmptyState, Kpi, PageHeader, Pagination, Select, Table, Td, TextInput } from '../../../src/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Kpi,
+  PageHeader,
+  Pagination,
+  Select,
+  SkeletonRows,
+  Table,
+  Td,
+  TextInput,
+} from '../../../src/components/ui';
 import { Icon } from '../../../src/components/icons';
 import { DeactivateRestaurantDialog } from '../../../src/features/restaurants/components/DeactivateRestaurantDialog';
 import { RestaurantImage } from '../../../src/features/restaurants/components/RestaurantImage';
@@ -12,7 +26,7 @@ import type { Restaurant } from '../../../src/features/restaurants/types';
 const PAGE_SIZE = 5;
 
 export default function RestaurantListPage() {
-  const { restaurants, setRestaurantActive, setRestaurantOpen } = useRestaurantStore();
+  const { restaurants, loading, error, reload, setRestaurantActive, setRestaurantOpen } = useRestaurantStore();
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
   const [openFilter, setOpenFilter] = useState('');
@@ -64,9 +78,7 @@ export default function RestaurantListPage() {
         </Link>
       </PageHeader>
 
-      <div className="rounded-2xl border border-warn/15 bg-warn-container/50 px-4 py-3 text-label text-warn">
-        Local demo only. Changes stay in this browser session and are not sent to a server.
-      </div>
+      {error && <ErrorState error={error} onRetry={() => void reload()} what="restaurants" />}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Kpi label="Restaurants" value={restaurants.length} icon="store" />
@@ -117,7 +129,9 @@ export default function RestaurantListPage() {
           {(search || activeFilter || openFilter) && <span>Filters are applied locally</span>}
         </div>
 
-        {filtered.length === 0 ? (
+        {loading && restaurants.length === 0 ? (
+          <SkeletonRows rows={5} />
+        ) : filtered.length === 0 ? (
           <EmptyState>No restaurants match these filters. Clear filters or add a restaurant.</EmptyState>
         ) : (
           <>

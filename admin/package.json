@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/realtime/*.test.ts"
+    "test": "tsx --test src/realtime/admin-order-updates.test.ts src/realtime/admin-realtime.test.ts src/features/restaurants/api.test.ts"
   },
   "dependencies": {
     "next": "16.4.6",

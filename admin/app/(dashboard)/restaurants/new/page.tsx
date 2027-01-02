@@ -11,11 +11,11 @@ export default function NewRestaurantPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Add Restaurant" subtitle="Add a restaurant to this local management demo." />
+      <PageHeader title="Add Restaurant" subtitle="Add a restaurant to the Uni Delivery catalogue." />
       <RestaurantForm
         submitLabel="Save Restaurant"
-        onSubmit={fields => {
-          const restaurant = createRestaurant(fields);
+        onSubmit={async fields => {
+          const restaurant = await createRestaurant(fields);
           router.push(`/restaurants/${restaurant.id}`);
         }}
       />

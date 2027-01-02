@@ -3,6 +3,8 @@
 import { useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Button, Card, TextInput } from '../../../components/ui';
+import { useAdminAuth } from '../../../context/AdminAuthContext';
+import { restaurantsApi } from '../api';
 import { RestaurantImage } from './RestaurantImage';
 import type { RestaurantFields } from '../types';
 
@@ -27,8 +29,9 @@ export function RestaurantForm({
 }: {
   initialValue?: RestaurantFields;
   submitLabel: string;
-  onSubmit: (value: RestaurantFields) => void;
+  onSubmit: (value: RestaurantFields, clearImage: boolean) => Promise<void> | void;
 }) {
+  const { token } = useAdminAuth();
   const [fields, setFields] = useState<RestaurantFields>(initialValue ?? {
     name: '',
     phone: '',
@@ -43,7 +46,12 @@ export function RestaurantForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newCategory, setNewCategory] = useState('');
   const [imageError, setImageError] = useState('');
+  const [submitError, setSubmitError] = useState('');
   const [readingImage, setReadingImage] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState(initialValue?.imageUrl);
+  const [clearImage, setClearImage] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const update = <K extends keyof RestaurantFields>(key: K, value: RestaurantFields[K]) => {
@@ -81,23 +89,29 @@ export function RestaurantForm({
 
     setImageError('');
     setReadingImage(true);
+    setSelectedImage(file);
+    setClearImage(false);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
         setImageError('The selected image could not be previewed.');
+        setSelectedImage(null);
+        setImagePreview(fields.imageUrl);
       } else {
-        update('imageUrl', reader.result);
+        setImagePreview(reader.result);
       }
       setReadingImage(false);
     };
     reader.onerror = () => {
       setImageError('The selected image could not be read. Please try another file.');
+      setSelectedImage(null);
+      setImagePreview(fields.imageUrl);
       setReadingImage(false);
     };
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
     if (!fields.name.trim()) nextErrors.name = 'Enter a restaurant name.';
@@ -107,17 +121,43 @@ export function RestaurantForm({
     if (!Number.isSafeInteger(fields.sortOrder) || fields.sortOrder < 0) {
       nextErrors.sortOrder = 'Sort order must be a whole number of 0 or higher.';
     }
+    if (!fields.isActive && fields.isOpen) {
+      nextErrors.isOpen = 'An inactive restaurant cannot be open for ordering.';
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      ...fields,
-      name: fields.name.trim(),
-      phone: fields.phone.trim(),
-      address: fields.address.trim(),
-      area: fields.area.trim(),
-      categories: fields.categories.map(category => category.trim()).filter(Boolean),
-    });
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      let submittedFields = {
+        ...fields,
+        name: fields.name.trim(),
+        phone: fields.phone.trim(),
+        address: fields.address.trim(),
+        area: fields.area.trim(),
+        categories: fields.categories.map(category => category.trim()).filter(Boolean),
+      };
+
+      if (selectedImage) {
+        const uploaded = await restaurantsApi.uploadImage(token, selectedImage);
+        submittedFields = {
+          ...submittedFields,
+          imageUrl: uploaded.imageUrl,
+          imagePublicId: uploaded.publicId,
+        };
+        setFields(submittedFields);
+        setImagePreview(uploaded.imageUrl);
+        setSelectedImage(null);
+        setClearImage(false);
+      }
+
+      await onSubmit(submittedFields, clearImage && !selectedImage);
+    } catch (error: unknown) {
+      setSubmitError(error instanceof Error ? error.message : 'Could not save this restaurant.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const categoryChoices = Array.from(new Set([...BASE_CATEGORIES, ...fields.categories]));
@@ -225,7 +265,7 @@ export function RestaurantForm({
           <div className="space-y-3">
             <div>
               <h4 className="text-label font-semibold text-ink">Restaurant image</h4>
-              <p className="mt-1 text-xs text-ink-soft">JPG, PNG, or WebP · up to 3 MB. Preview only; nothing is uploaded.</p>
+              <p className="mt-1 text-xs text-ink-soft">JPG, PNG, or WebP · up to 3 MB. The image uploads when you save.</p>
             </div>
             <input
               ref={fileInput}
@@ -235,15 +275,19 @@ export function RestaurantForm({
               onChange={selectImage}
             />
             <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={() => fileInput.current?.click()} disabled={readingImage}>
-                {readingImage ? 'Preparing preview…' : fields.imageUrl ? 'Replace image' : 'Choose image'}
+              <Button type="button" onClick={() => fileInput.current?.click()} disabled={readingImage || submitting}>
+                {readingImage ? 'Preparing preview…' : imagePreview ? 'Replace image' : 'Choose image'}
               </Button>
-              {fields.imageUrl && (
+              {imagePreview && (
                 <Button
                   type="button"
                   variant="ghost"
                   onClick={() => {
                     update('imageUrl', undefined);
+                    update('imagePublicId', undefined);
+                    setSelectedImage(null);
+                    setImagePreview(undefined);
+                    setClearImage(true);
                     setImageError('');
                   }}
                 >
@@ -253,7 +297,7 @@ export function RestaurantForm({
             </div>
             {imageError && <p role="alert" className="text-xs font-semibold text-danger">{imageError}</p>}
           </div>
-          <RestaurantImage name={fields.name || 'Restaurant'} imageUrl={fields.imageUrl} className="h-32 w-full" />
+          <RestaurantImage name={fields.name || 'Restaurant'} imageUrl={imagePreview} className="h-32 w-full" />
         </div>
       </Card>
 
@@ -276,8 +320,14 @@ export function RestaurantForm({
             onChange={value => update('isOpen', value)}
           />
         </div>
+        {errors.isOpen && <p role="alert" className="mt-3 text-xs font-semibold text-danger">{errors.isOpen}</p>}
       </Card>
 
+      {submitError && (
+        <div role="alert" className="rounded-xl bg-danger-container px-4 py-3 text-label text-on-danger-container">
+          {submitError}
+        </div>
+      )}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Link
           href="/restaurants"
@@ -285,7 +335,9 @@ export function RestaurantForm({
         >
           Cancel
         </Link>
-        <Button type="submit" variant="primary" disabled={readingImage}>{submitLabel}</Button>
+        <Button type="submit" variant="primary" disabled={readingImage || submitting}>
+          {submitting ? 'Saving…' : submitLabel}
+        </Button>
       </div>
     </form>
   );

@@ -15,8 +15,7 @@ export function DeactivateRestaurantDialog({
   return (
     <Modal title={`Deactivate ${restaurant.name}?`} onClose={onCancel}>
       <p className="text-sm leading-6 text-ink-soft">
-        This will mark the restaurant inactive in this demo session. It will not be permanently deleted.
-        Its open/closed availability remains a separate setting.
+        This marks the restaurant inactive without permanently deleting it. Ordering availability will be closed.
       </p>
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <Button onClick={onCancel}>Keep restaurant active</Button>

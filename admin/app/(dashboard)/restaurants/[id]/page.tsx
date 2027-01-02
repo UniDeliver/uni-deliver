@@ -3,16 +3,24 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { Badge, Button, Card, EmptyState, PageHeader } from '../../../../src/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonRows } from '../../../../src/components/ui';
 import { DeactivateRestaurantDialog } from '../../../../src/features/restaurants/components/DeactivateRestaurantDialog';
 import { RestaurantImage } from '../../../../src/features/restaurants/components/RestaurantImage';
 import { useRestaurantStore } from '../../../../src/features/restaurants/restaurant-store';
 
 export default function RestaurantDetailsPage() {
   const { id } = useParams<{ id: string }>();
-  const { restaurants, setRestaurantActive, setRestaurantOpen } = useRestaurantStore();
+  const { restaurants, loading, error, reload, setRestaurantActive, setRestaurantOpen } = useRestaurantStore();
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const restaurant = restaurants.find(item => item.id === id);
+
+  if (loading && !restaurant) {
+    return <Card><SkeletonRows rows={5} /></Card>;
+  }
+
+  if (error && !restaurant) {
+    return <Card><ErrorState error={error} onRetry={() => void reload()} what="restaurant details" /></Card>;
+  }
 
   if (!restaurant) {
     return (
@@ -32,7 +40,8 @@ export default function RestaurantDetailsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={restaurant.name} subtitle="Restaurant details and local controls.">
+      {error && <ErrorState error={error} onRetry={() => void reload()} what="restaurants" />}
+      <PageHeader title={restaurant.name} subtitle="Restaurant details and ordering controls.">
         <Link href="/restaurants" className="rounded-full bg-surface-container px-4 py-2 text-label font-semibold text-ink hover:bg-surface-high">
           Back to Restaurants
         </Link>
