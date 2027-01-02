@@ -196,17 +196,11 @@ test('empty period returns zeros and nulls, never NaN', () => {
   assert.ok(!JSON.stringify(s).includes('NaN'));
 });
 
-test('reassignment (accepted → pending) is counted', () => {
-  const reassigned: ReportOrderRecord = {
-    ...workedExample[3],
-    id: 'UD-F',
-    statusHistory: history(
-      [OrderStatus.PENDING, '2026-12-07T19:00'],
-      [OrderStatus.ACCEPTED, '2026-12-07T19:02'],
-      [OrderStatus.PENDING, '2026-12-07T19:10'],
-    ),
-  };
-  assert.strictEqual(computeReportSummary([reassigned], '2026-12-07', '2026-12-07').performance.reassignments, 1);
+test('reassignments count on the local day they happened', () => {
+  const reassignedAt = [lk('2026-12-06T23:59'), lk('2026-12-07T00:00'), lk('2026-12-07T19:10')];
+  const daily = computeDailyBreakdown(workedExample, '2026-12-06', '2026-12-07', { reassignedAt });
+  assert.deepStrictEqual(daily.map(d => d.performance.reassignments), [2, 1]);
+  assert.strictEqual(computeReportSummary(workedExample, '2026-12-07', '2026-12-07').performance.reassignments, 0);
 });
 
 test('daily breakdown is newest first and adds up', () => {
