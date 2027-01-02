@@ -1,6 +1,4 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import React, { useCallback, useRef, useState } from 'react';
 import {
   Alert,
   RefreshControl,
